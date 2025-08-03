@@ -17,14 +17,16 @@ def analyze_ComputeDRAM(dram, salp):
     print("================\nPIM: ComputeDRAM")
     dram.analyze_pim_components(salp=salp)
 
-def analyze_SIMDRAM(dram, salp, cost_dcc=False):
+def analyze_SIMDRAM(dram, salp):
     print("================\nPIM: SIMDRAM")
     component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_gates=2)
-    if cost_dcc:
-        component2 = dram.PimDCCComponent("DCC", num_rows=2)
-        dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
-    else:
-        dram.analyze_pim_components(salp=salp, pim_components=[component1])
+    dram.analyze_pim_components(salp=salp, pim_components=[component1])
+
+def analyze_SIMDRAM_DCC(dram, salp):
+    print("================\nPIM: SIMDRAM-DCC")
+    component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_gates=2)
+    component2 = dram.PimDCCComponent("DCC", num_rows=2)
+    dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
 
 def analyze_ReDRAM(dram, salp):
     print("================\nPIM: ReDRAM")
@@ -84,6 +86,7 @@ def analyze_pim_area(salp):
     analyze_baseline(dram, salp)
     analyze_ComputeDRAM(dram, salp)
     analyze_SIMDRAM(dram, salp)
+    analyze_SIMDRAM_DCC(dram, salp)
     analyze_ReDRAM(dram, salp)
     analyze_FlexiDRAM(dram, salp)
     analyze_DRISA_1T1C_nor(dram, salp)

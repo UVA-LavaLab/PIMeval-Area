@@ -152,5 +152,5 @@ class DRAM:
         print(f"  Area of Subarray:               {area_of_pim_subarray:>15.12f} mm^2")
         print(f"  Area of Bank:                   {area_of_pim_bank:>15.12f} mm^2")
         print(f"  Area of Chip:                   {area_of_pim_chip:>15.12f} mm^2")
-        print(f"  Area Increase Ratio (Subarray): {area_of_pim_subarray / self.area_of_subarray:>15.2f} x")
-        print(f"  Area Increase Ratio (Chip):     {area_of_pim_chip / self.area_of_chip:>15.2f} x")
+        print(f"  Area Increase Ratio (Subarray): {area_of_pim_subarray / self.area_of_subarray:>15.3f} x")
+        print(f"  Area Increase Ratio (Chip):     {area_of_pim_chip / self.area_of_chip:>15.3f} x")

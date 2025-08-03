@@ -31,8 +31,8 @@ PIM Area Summary:
   Area of Subarray:                0.001579816960 mm^2
   Area of Bank:                    0.025277071360 mm^2
   Area of Chip:                    8.698177594514 mm^2
-  Area Increase Ratio (Subarray):            1.25 x
-  Area Increase Ratio (Chip):                1.17 x
+  Area Increase Ratio (Subarray):           1.245 x
+  Area Increase Ratio (Chip):               1.172 x
 Results from Paper:
   Area Increase Ratio (Chip):       Expected 1.14 x
 ================
@@ -66,8 +66,8 @@ PIM Area Summary:
   Area of Subarray:                0.002537553920 mm^2
   Area of Bank:                    0.040600862720 mm^2
   Area of Chip:                   59.393262036114 mm^2
-  Area Increase Ratio (Subarray):            1.00 x
-  Area Increase Ratio (Chip):                1.00 x
+  Area Increase Ratio (Subarray):           1.000 x
+  Area Increase Ratio (Chip):               1.000 x
 Results from Paper:
   Area of Chip:                    Expected 60.44 mm^2
 ================
@@ -103,8 +103,8 @@ PIM Area Summary:
   Area of Subarray:                0.005486673920 mm^2
   Area of Bank:                    0.087786782720 mm^2
   Area of Chip:                   53.855822058057 mm^2
-  Area Increase Ratio (Subarray):            2.16 x
-  Area Increase Ratio (Chip):                1.81 x
+  Area Increase Ratio (Subarray):           2.162 x
+  Area Increase Ratio (Chip):               1.814 x
 Results from Paper:
   Area of Chip:                    Expected 54.90 mm^2
 ================
@@ -140,8 +140,8 @@ PIM Area Summary:
   Area of Subarray:                0.006961233920 mm^2
   Area of Bank:                    0.111379742720 mm^2
   Area of Chip:                   65.935417578057 mm^2
-  Area Increase Ratio (Subarray):            2.74 x
-  Area Increase Ratio (Chip):                2.22 x
+  Area Increase Ratio (Subarray):           2.743 x
+  Area Increase Ratio (Chip):               2.220 x
 Results from Paper:
   Area of Chip:                    Expected 65.22 mm^2
 ================
@@ -177,8 +177,8 @@ PIM Area Summary:
   Area of Subarray:                0.009910353920 mm^2
   Area of Bank:                    0.158565662720 mm^2
   Area of Chip:                   90.094608618057 mm^2
-  Area Increase Ratio (Subarray):            3.91 x
-  Area Increase Ratio (Chip):                3.03 x
+  Area Increase Ratio (Subarray):           3.905 x
+  Area Increase Ratio (Chip):               3.034 x
 Results from Paper:
   Area of Chip:                    Expected 90.91 mm^2
 ================
@@ -214,8 +214,8 @@ PIM Area Summary:
   Area of Subarray:                0.028789139302 mm^2
   Area of Bank:                    0.652262300877 mm^2
   Area of Chip:                   52.257394636507 mm^2
-  Area Increase Ratio (Subarray):            2.40 x
-  Area Increase Ratio (Chip):                1.49 x
+  Area Increase Ratio (Subarray):           2.404 x
+  Area Increase Ratio (Chip):               1.491 x
 Results from Paper:
   Area of 8Gb layer:                Expected 34.95 mm^2
   Area of Walkers:                  Expected 11.26 mm^2  (+32.22%)
@@ -255,8 +255,8 @@ PIM Area Summary:
   Area of Subarray:                0.035161139302 mm^2
   Area of Bank:                    0.754214300877 mm^2
   Area of Chip:                   58.782322636507 mm^2
-  Area Increase Ratio (Subarray):            2.94 x
-  Area Increase Ratio (Chip):                1.68 x
+  Area Increase Ratio (Subarray):           2.936 x
+  Area Increase Ratio (Chip):               1.677 x
 Results from Paper:
   Area of 8Gb layer:                Expected 34.95 mm^2
   Area of Walkers:                  Expected 11.26 mm^2  (+32.22%)
