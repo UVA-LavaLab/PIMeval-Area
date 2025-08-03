@@ -19,7 +19,7 @@ def analyze_ComputeDRAM(dram, salp):
 
 def analyze_SIMDRAM(dram, salp, cost_dcc=False):
     print("================\nPIM: SIMDRAM")
-    component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_transistors=2)
+    component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_gates=2)
     if cost_dcc:
         component2 = dram.PimDCCComponent("DCC", num_rows=2)
         dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])

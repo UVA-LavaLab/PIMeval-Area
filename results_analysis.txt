@@ -43,12 +43,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                   1
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196911068160 mm^2
-  Area of Chip:                   59.393267156114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.196914268160 mm^2
+  Area of Chip:                   59.393292756114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
@@ -191,12 +191,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                   2
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196911708160 mm^2
-  Area of Chip:                   59.393272276114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.196918108160 mm^2
+  Area of Chip:                   59.393323476114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
@@ -339,12 +339,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                   4
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196912988160 mm^2
-  Area of Chip:                   59.393282516114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.196925788160 mm^2
+  Area of Chip:                   59.393384916114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
@@ -487,12 +487,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                   8
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196915548160 mm^2
-  Area of Chip:                   59.393302996114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.196941148160 mm^2
+  Area of Chip:                   59.393507796114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
@@ -635,12 +635,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                  16
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196920668160 mm^2
-  Area of Chip:                   59.393343956114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.196971868160 mm^2
+  Area of Chip:                   59.393753556114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
@@ -783,12 +783,12 @@ PIM Area Summary:
 ================
 PIM: SIMDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.002 %
+  Row Decoder -- Row Component              0.009 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                  32
-  Area of Subarray:                0.040601502720 mm^2
-  Area of Bank:                    5.196930908160 mm^2
-  Area of Chip:                   59.393425876114 mm^2
+  Area of Subarray:                0.040604702720 mm^2
+  Area of Bank:                    5.197033308160 mm^2
+  Area of Chip:                   59.394245076114 mm^2
   Area Increase Ratio (Subarray):            1.00 x
   Area Increase Ratio (Chip):                1.00 x
 ================
