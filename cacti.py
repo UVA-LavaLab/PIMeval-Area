@@ -1,3 +1,11 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+CACTI Area Breakdown
+
+Author: Deyuan Guo
+Date: 08/02/2025
+"""
 
 class Model:
     def __init__(self, die_area,
