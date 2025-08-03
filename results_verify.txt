@@ -1,0 +1,265 @@
+================
+Verify PIM: ReDRAM
+DRAM Dimensions:
+  Number of Banks:                            256
+  Number of Subarrays per Bank:                16
+  Number of Rows per Subarray:               1024
+  Number of Columns per Subarray:             256
+DRAM Capacity:
+  Capacity of Subarray:                    262144 bits
+  Capacity of Bank:                       4194304 bits
+  Capacity of Chip:                    1073741824 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000002904 mm^2
+  Area of Subarray:                0.001268776960 mm^2
+  Area of Bank:                    0.020300431360 mm^2
+  Area of Chip:                    7.424157754514 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: ReDRAM
+PIM Subarray Area Analysis:
+  Row Decoder -- Row Component              0.050 %
+  VTC-SA -- Column Component               24.212 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.001576616960 mm^2
+  Area of Bank:                    0.025225871360 mm^2
+  Area of Chip:                    8.685070394514 mm^2
+  Area Increase Ratio (Subarray):            1.24 x
+  Area Increase Ratio (Chip):                1.17 x
+Results from Paper:
+  Area Increase Ratio (Chip):       Expected 1.14 x
+================
+Verify PIM: DRISA Baseline
+DRAM Dimensions:
+  Number of Banks:                           1024
+  Number of Subarrays per Bank:                16
+  Number of Rows per Subarray:                256
+  Number of Columns per Subarray:            2048
+DRAM Capacity:
+  Capacity of Subarray:                    524288 bits
+  Capacity of Bank:                       8388608 bits
+  Capacity of Chip:                    8589934592 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000002904 mm^2
+  Area of Subarray:                0.002537553920 mm^2
+  Area of Bank:                    0.040600862720 mm^2
+  Area of Chip:                   59.393262036114 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: Baseline
+PIM Subarray Area Analysis:
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                   0
+  Area of Subarray:                0.002537553920 mm^2
+  Area of Bank:                    0.040600862720 mm^2
+  Area of Chip:                   59.393262036114 mm^2
+  Area Increase Ratio (Subarray):            1.00 x
+  Area Increase Ratio (Chip):                1.00 x
+Results from Paper:
+  Area of Chip:                    Expected 60.44 mm^2
+================
+Verify PIM: DRISA 1T1C-nor
+DRAM Dimensions:
+  Number of Banks:                            512
+  Number of Subarrays per Bank:                16
+  Number of Rows per Subarray:                256
+  Number of Columns per Subarray:            2048
+DRAM Capacity:
+  Capacity of Subarray:                    524288 bits
+  Capacity of Bank:                       8388608 bits
+  Capacity of Chip:                    4294967296 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000002904 mm^2
+  Area of Subarray:                0.002537553920 mm^2
+  Area of Bank:                    0.040600862720 mm^2
+  Area of Chip:                   29.696631018057 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: DRISA 1T1C-nor
+PIM Subarray Area Analysis:
+  SHF -- Column Component                  19.370 %
+  LU-nor -- Column Component               96.849 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.005486673920 mm^2
+  Area of Bank:                    0.087786782720 mm^2
+  Area of Chip:                   53.855822058057 mm^2
+  Area Increase Ratio (Subarray):            2.16 x
+  Area Increase Ratio (Chip):                1.81 x
+Results from Paper:
+  Area of Chip:                    Expected 54.90 mm^2
+================
+Verify PIM: DRISA 1T1C-mixed
+DRAM Dimensions:
+  Number of Banks:                            512
+  Number of Subarrays per Bank:                16
+  Number of Rows per Subarray:                256
+  Number of Columns per Subarray:            2048
+DRAM Capacity:
+  Capacity of Subarray:                    524288 bits
+  Capacity of Bank:                       8388608 bits
+  Capacity of Chip:                    4294967296 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000002904 mm^2
+  Area of Subarray:                0.002537553920 mm^2
+  Area of Bank:                    0.040600862720 mm^2
+  Area of Chip:                   29.696631018057 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: DRISA 1T1C-mixed
+PIM Subarray Area Analysis:
+  SHF -- Column Component                  19.370 %
+  LU-mixed -- Column Component            154.959 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.006961233920 mm^2
+  Area of Bank:                    0.111379742720 mm^2
+  Area of Chip:                   65.935417578057 mm^2
+  Area Increase Ratio (Subarray):            2.74 x
+  Area Increase Ratio (Chip):                2.22 x
+Results from Paper:
+  Area of Chip:                    Expected 65.22 mm^2
+================
+Verify PIM: DRISA 1T1C-adder
+DRAM Dimensions:
+  Number of Banks:                            512
+  Number of Subarrays per Bank:                16
+  Number of Rows per Subarray:                256
+  Number of Columns per Subarray:            2048
+DRAM Capacity:
+  Capacity of Subarray:                    524288 bits
+  Capacity of Bank:                       8388608 bits
+  Capacity of Chip:                    4294967296 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000002904 mm^2
+  Area of Subarray:                0.002537553920 mm^2
+  Area of Bank:                    0.040600862720 mm^2
+  Area of Chip:                   29.696631018057 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: DRISA 1T1C-adder
+PIM Subarray Area Analysis:
+  SHF -- Column Component                  19.370 %
+  LU-32bit-adder -- Column Component      271.178 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.009910353920 mm^2
+  Area of Bank:                    0.158565662720 mm^2
+  Area of Chip:                   90.094608618057 mm^2
+  Area Increase Ratio (Subarray):            3.91 x
+  Area Increase Ratio (Chip):                3.03 x
+Results from Paper:
+  Area of Chip:                    Expected 90.91 mm^2
+================
+Verify PIM: Fulcrum INT
+DRAM Dimensions:
+  Number of Banks:                             64
+  Number of Subarrays per Bank:                32
+  Number of Rows per Subarray:                512
+  Number of Columns per Subarray:            8192
+DRAM Capacity:
+  Capacity of Subarray:                   4194304 bits
+  Capacity of Bank:                     134217728 bits
+  Capacity of Chip:                    8589934592 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000001713 mm^2
+  Area of Subarray:                0.011977254502 mm^2
+  Area of Bank:                    0.383272144077 mm^2
+  Area of Chip:                   35.042024601307 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: Fulcrum INT
+PIM Subarray Area Analysis:
+  3x Walkers -- Column Component           87.164 %
+  ALPU-INT -- Subarray Component           53.201 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.028789139302 mm^2
+  Area of Bank:                    0.652262300877 mm^2
+  Area of Chip:                   52.257394636507 mm^2
+  Area Increase Ratio (Subarray):            2.40 x
+  Area Increase Ratio (Chip):                1.49 x
+Results from Paper:
+  Area of 8Gb layer:                Expected 34.95 mm^2
+  Area of Walkers:                  Expected 11.26 mm^2  (+32.22%)
+  Area of INT ALPU:                 Expected 9.05 ~ 17.09 mm^2  (+15.82% ~ 22.52%)
+  Area of chip:                     Expected 51.74 ~ 54 mm^2
+  Overall Area Increase Ratio:      Expected 1.48 ~ 1.55 x
+================
+Verify PIM: Fulcrum INT+FP
+DRAM Dimensions:
+  Number of Banks:                             64
+  Number of Subarrays per Bank:                32
+  Number of Rows per Subarray:                512
+  Number of Columns per Subarray:            8192
+DRAM Capacity:
+  Capacity of Subarray:                   4194304 bits
+  Capacity of Bank:                     134217728 bits
+  Capacity of Chip:                    8589934592 bits
+DRAM Area:
+  Area of Mem Cell:                0.000000001713 mm^2
+  Area of Subarray:                0.011977254502 mm^2
+  Area of Bank:                    0.383272144077 mm^2
+  Area of Chip:                   35.042024601307 mm^2
+DRAM Model Parameters:
+  Transistor Area Ratio (1T1C):            13.774
+  Gate Area Ratio (1T1C):                  82.645
+  3T1C to 1T1C Area Ratio:                  5.000
+  Memory Subarray Area Ratio:              60.000 %
+  Subarrays Chip Area Ratio:               70.000 %
+  Memory Chip Area Ratio:                  42.000 %
+================
+PIM: Fulcrum INT+FP
+PIM Subarray Area Analysis:
+  3x Walkers -- Column Component           87.164 %
+  ALPU-INT+FP -- Subarray Component       106.402 %
+PIM Area Summary:
+  Num PIM Subarrays per Bank:                  16
+  Area of Subarray:                0.035161139302 mm^2
+  Area of Bank:                    0.754214300877 mm^2
+  Area of Chip:                   58.782322636507 mm^2
+  Area Increase Ratio (Subarray):            2.94 x
+  Area Increase Ratio (Chip):                1.68 x
+Results from Paper:
+  Area of 8Gb layer:                Expected 34.95 mm^2
+  Area of Walkers:                  Expected 11.26 mm^2  (+32.22%)
+  Area of INT+FP ALPU:              Expected 9.05 ~ 17.09 mm^2  (+25.89% ~ 48.90%)
+  Area of chip:                     Expected 55.25 ~ 63.3 mm^2
+  Overall Area Increase Ratio:      Expected 1.58 ~ 1.81 x
