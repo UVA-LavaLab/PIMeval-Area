@@ -24,14 +24,14 @@ DRAM Model Parameters:
 ================
 PIM: ReDRAM
 PIM Subarray Area Analysis:
-  Row Decoder -- Row Component              0.050 %
+  Row Decoder -- Row Component              0.303 %
   VTC-SA -- Column Component               24.212 %
 PIM Area Summary:
   Num PIM Subarrays per Bank:                  16
-  Area of Subarray:                0.001576616960 mm^2
-  Area of Bank:                    0.025225871360 mm^2
-  Area of Chip:                    8.685070394514 mm^2
-  Area Increase Ratio (Subarray):            1.24 x
+  Area of Subarray:                0.001579816960 mm^2
+  Area of Bank:                    0.025277071360 mm^2
+  Area of Chip:                    8.698177594514 mm^2
+  Area Increase Ratio (Subarray):            1.25 x
   Area Increase Ratio (Chip):                1.17 x
 Results from Paper:
   Area Increase Ratio (Chip):       Expected 1.14 x

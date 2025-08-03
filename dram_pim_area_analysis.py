@@ -17,21 +17,24 @@ def analyze_ComputeDRAM(dram, salp):
     print("================\nPIM: ComputeDRAM")
     dram.analyze_pim_components(salp=salp)
 
-def analyze_SIMDRAM(dram, salp):
+def analyze_SIMDRAM(dram, salp, cost_dcc=False):
     print("================\nPIM: SIMDRAM")
     component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_transistors=2)
-    component2 = dram.PimDCCComponent("DCC", num_rows=2)
-    dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
+    if cost_dcc:
+        component2 = dram.PimDCCComponent("DCC", num_rows=2)
+        dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
+    else:
+        dram.analyze_pim_components(salp=salp, pim_components=[component1])
 
 def analyze_ReDRAM(dram, salp):
     print("================\nPIM: ReDRAM")
-    component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_transistors=2)
+    component1 = dram.PimRowComponent("Row Decoder", num_rows=8, num_gates=2)
     component2 = dram.PimColumnComponent("VTC-SA", num_transistors=30)
     dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
 
 def analyze_FlexiDRAM(dram, salp):
     print("================\nPIM: FlexiDRAM")
-    component1 = dram.PimRowComponent("Row Decoder", num_rows=5, num_transistors=2)
+    component1 = dram.PimRowComponent("Row Decoder", num_rows=5, num_gates=2)
     component2 = dram.PimColumnComponent("VTC-SA", num_transistors=16)
     dram.analyze_pim_components(salp=salp, pim_components=[component1, component2])
 
@@ -94,5 +97,7 @@ def analyze_pim_area(salp):
     #analyze_DRISA_3T1C(dram, salp)
 
 if __name__ == "__main__":
-    salp = 32  # subarray-level parallelism
-    analyze_pim_area(salp)
+    # Sweep SALP: subarray-level parallelism
+    for salp in [1, 2, 4, 8, 16, 32]:
+        print(f"========================================================== SALP = {salp}")
+        analyze_pim_area(salp)

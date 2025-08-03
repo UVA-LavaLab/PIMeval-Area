@@ -95,8 +95,9 @@ class DRAM:
 
     class PimColumnComponent(PimComponent):
         """ PIM column component class """
-        def __init__(self, name, num_transistors=0, num_gates=0):
+        def __init__(self, name, num_cells=0, num_transistors=0, num_gates=0):
             super().__init__(name, "Column Component")
+            self.num_cells = num_cells  # equivalent row height
             self.num_transistors = num_transistors
             self.num_gates = num_gates
 
@@ -128,7 +129,7 @@ class DRAM:
                 subarray_area_increase += area_increase
             elif isinstance(component, self.PimColumnComponent):
                 # Column components
-                area_increase = self.num_columns_per_subarray * (component.num_transistors * self.area_transistor + component.num_gates * self.area_gate)
+                area_increase = self.num_columns_per_subarray * (component.num_cells * self.area_cell + component.num_transistors * self.area_transistor + component.num_gates * self.area_gate)
                 print(f"  {component.name + ' -- ' + component.type:<39} {area_increase / self.area_of_subarray * 100:>7.3f} %")
                 subarray_area_increase += area_increase
             elif isinstance(component, self.PimSubarrayComponent):
