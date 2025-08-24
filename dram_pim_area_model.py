@@ -13,6 +13,8 @@ Date: 08/02/2025
 import argparse
 import configparser
 import sys
+import os
+from pathlib import Path
 
 class DramPimAreaModel:
     """
@@ -399,15 +401,36 @@ class DramPimAreaModel:
                             help='DRAM config file (default: dram_config_baseline.cfg)')
         parser.add_argument('-m', '--model-cfg', type=str, default='dram_pim_area_model_reds.cfg',
                             help='Area model config file (default: dram_pim_area_model_reds.cfg)')
-        parser.add_argument('-p', '--pim-cfg', type=str, default='pim_arch_config_template.cfg',
-                            help='PIM architecture config file')
+        parser.add_argument('-p', '--pim-cfg', type=str, default='pim_arch_baseline.cfg',
+                            help='PIM architecture config file (default: pim_arch_baseline.cfg)')
         parser.add_argument('-s', '--salp', type=int, default=1,
                             help='Subarray-level parallelism (number of PIM subarrays per bank)')
         args = parser.parse_args(args)
 
-        self.dram_cfg = args.dram_cfg
-        self.model_cfg = args.model_cfg
-        self.pim_cfg = args.pim_cfg
+        dram_cfg_path = args.dram_cfg
+        if not os.path.isfile(dram_cfg_path):
+            script_path = Path(__file__).resolve()
+            script_dir = script_path.parent
+            dram_cfg_path = script_dir / args.dram_cfg
+            if not os.path.isfile(dram_cfg_path):
+                raise FileNotFoundError(f"DRAM config file not found: {args.dram_cfg}")
+        self.dram_cfg = dram_cfg_path
+        model_cfg_path = args.model_cfg
+        if not os.path.isfile(model_cfg_path):
+            script_path = Path(__file__).resolve()
+            script_dir = script_path.parent
+            model_cfg_path = script_dir / args.model_cfg
+            if not os.path.isfile(model_cfg_path):
+                raise FileNotFoundError(f"Model config file not found: {args.model_cfg}")
+        self.model_cfg = model_cfg_path
+        pim_cfg_path = args.pim_cfg
+        if not os.path.isfile(pim_cfg_path):
+            script_path = Path(__file__).resolve()
+            script_dir = script_path.parent
+            pim_cfg_path = script_dir / args.pim_cfg
+            if not os.path.isfile(pim_cfg_path):
+                raise FileNotFoundError(f"PIM config file not found: {args.pim_cfg}")
+        self.pim_cfg = pim_cfg_path
         self.salp = args.salp
 
         print(f"Command Line Arguments:")
