@@ -397,12 +397,12 @@ class DramPimAreaModel:
     def parse_args(self, args):
         """ Parse command line arguments """
         parser = argparse.ArgumentParser(description="DRAM-PIM Area Model")
-        parser.add_argument('-d', '--dram-cfg', type=str, default='dram_config_baseline.cfg',
-                            help='DRAM config file (default: dram_config_baseline.cfg)')
-        parser.add_argument('-m', '--model-cfg', type=str, default='dram_pim_area_model_reds.cfg',
-                            help='Area model config file (default: dram_pim_area_model_reds.cfg)')
-        parser.add_argument('-p', '--pim-cfg', type=str, default='pim_arch_baseline.cfg',
-                            help='PIM architecture config file (default: pim_arch_baseline.cfg)')
+        parser.add_argument('-d', '--dram-cfg', type=str, default='config/dram_config_baseline.cfg',
+                            help='DRAM config file (default: config/dram_config_baseline.cfg)')
+        parser.add_argument('-m', '--model-cfg', type=str, default='config/dram_pim_area_model_reds.cfg',
+                            help='Area model config file (default: config/dram_pim_area_model_reds.cfg)')
+        parser.add_argument('-p', '--pim-cfg', type=str, default='config/pim_arch_baseline.cfg',
+                            help='PIM architecture config file (default: config/pim_arch_baseline.cfg)')
         parser.add_argument('-s', '--salp', type=int, default=1,
                             help='Subarray-level parallelism (number of PIM subarrays per bank)')
         args = parser.parse_args(args)
