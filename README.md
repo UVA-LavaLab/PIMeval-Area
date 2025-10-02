@@ -38,46 +38,46 @@ Where `dram_config` provides DRAM configuration parameters such as dimensions.
 ### [DRISA](https://doi.org/10.1145/3123939.3123977) 1T1C variants (256-row x 2048-column subarray)
 
 ```
-./dram_pim_area_model.py -d config/dram_config_DRISA_baseline.cfg
+./dram_pim_area_model.py -d config_dram/dram_config_DRISA_baseline.cfg
 ```
 DRISA 1T1C baseline: 8Gb, reported chip area **60.44 mm^2**. This model gives **59.39 mm^2**.
 
 ```
-./dram_pim_area_model.py -d config/dram_config_DRISA_1T1C.cfg -p config/pim_DRISA_1T1C_nor.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_nor.cfg -s 16
 ```
 DRISA 1T1C-nor: 4Gb, reported chip area **54.90 mm^2**. This model gives **53.85 mm^2**.
 
 ```
-./dram_pim_area_model.py -d config/dram_config_DRISA_1T1C.cfg -p config/pim_DRISA_1T1C_mixed.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_mixed.cfg -s 16
 ```
 DRISA 1T1C-mixed: 4Gb, reported chip area **65.22 mm^2**. This model gives **65.92 mm^2**.
 
 ```
-./dram_pim_area_model.py -d config/dram_config_DRISA_1T1C.cfg -p config/pim_DRISA_1T1C_adder.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_adder.cfg -s 16
 ```
 DRISA 1T1C-adder: 4Gb, reported chip area **90.91 mm^2**. This model gives **90.33 mm^2**.
 
 ### [Fulcrum](https://doi.org/10.1109/HPCA47549.2020.00052) variants (512-row x 8192-column subarray)
 
 ```
-./dram_pim_area_model.py -d config/dram_config_Fulcrum.cfg 
+./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg 
 ```
 Fulcrum baseline: 8Gb HBM layer, reported area **34.95 mm^2**. This model gives **35.04 mm^2**.
 
 ```
-./dram_pim_area_model.py -d config/dram_config_Fulcrum.cfg -p config/pim_Fulcrum_INT.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg -p config_pim/pim_Fulcrum_INT.cfg -s 16
 ```
 Fulcrum w/ integer ALPU: reported area **51.74 ~ 54 mm^2**. This model gives **52.25 mm^2**.
 
 ```
-./dram_pim_area_model.py -d config/dram_config_Fulcrum.cfg -p config/pim_Fulcrum_INT_FP.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg -p config_pim/pim_Fulcrum_INT_FP.cfg -s 16
 ```
 Fulcrum w/ integer/FP ALPU: reported area **55.25 ~ 63.3 mm^2**. This model gives **58.77 mm^2**.
 
 ### [ReDRAM](https://doi.org/10.1109/ICCAD45719.2019.8942101) (1024-row x 256-column subarray)
 
 ```
-./dram_pim_area_model.py -d config/dram_config_ReDRAM.cfg -p config/pim_ReDRAM.cfg -s 16
+./dram_pim_area_model.py -d config_dram/dram_config_ReDRAM.cfg -p config_pim/pim_ReDRAM.cfg -s 16
 ```
 ReDRAM: Reported chip-level area overlead **1.14x**. This model gives **1.17x**. 
 
