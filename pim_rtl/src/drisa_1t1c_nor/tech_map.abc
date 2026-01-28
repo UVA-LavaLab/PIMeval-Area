@@ -1,0 +1,15 @@
+# ABC script (abc -f <script>)
+# deyuan, 01/22/2026
+
+echo "INFO: Reading Tech-Independent-BLIF"
+read_blif ../../build/drisa_1t1c_nor/yosys.blif
+echo "INFO: Structural Hashing"
+strash
+echo "INFO: Reading GenLib"
+read_genlib ../../genlib/inv_nand_nor.genlib
+echo "INFO: Tech Mapping"
+map -v
+print_stats
+echo "INFO: Writing BLIF"
+write_blif ../../build/drisa_1t1c_nor/abc.blif
+
