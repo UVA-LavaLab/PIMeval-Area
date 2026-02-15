@@ -79,9 +79,9 @@ $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg
 	@mkdir -p $(CACTI_OUT_DIR)
 	cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
 
-# Analyze CACTI results
-$(CACTI_OUT_DIR)/%.results.txt: $(CACTI_OUT_DIR)/%.log
-	@python3 $(SCRIPTS_DIR)/extract_cacti_results.py $< > $@
+# Analyze CACTI results (generates .log and .json files)
+$(CACTI_OUT_DIR)/%.results.log $(CACTI_OUT_DIR)/%.results.json: $(CACTI_OUT_DIR)/%.log
+	@python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $< -o $(CACTI_OUT_DIR)/$*.results
 
 # =============================================================================
 # Yosys Rules
@@ -107,9 +107,7 @@ analyze-cacti: $(CACTI_LOGS)
 	@echo "=== CACTI Analysis ==="
 	@for log in $(CACTI_LOGS); do \
 		name=$$(basename $$log .log); \
-		echo "--- $$name ---"; \
-		python3 $(SCRIPTS_DIR)/extract_cacti_results.py $$log 2>/dev/null || echo "[No results]"; \
-		echo ""; \
+		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(CACTI_OUT_DIR)/$$name.results 2>/dev/null || echo "[$$name: No results]"; \
 	done
 
 analyze-yosys: $(YOSYS_BLIFS)
