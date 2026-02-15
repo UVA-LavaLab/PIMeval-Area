@@ -1,5 +1,6 @@
 # PIM Area Model - Makefile
-# deyuan, 02/15/2026
+# Author: Deyuan Guo
+# Date: 02/15/2026
 #
 # Usage:
 #   make           - Run all: CACTI, Yosys, and analysis
@@ -37,14 +38,9 @@ CACTI_LOGS    := $(patsubst $(CACTI_CFG_DIR)/%.cfg,$(CACTI_OUT_DIR)/%.log,$(CACT
 CACTI_RESULTS := $(patsubst $(CACTI_CFG_DIR)/%.cfg,$(CACTI_OUT_DIR)/%.results.txt,$(CACTI_CONFIGS))
 
 # =============================================================================
-# Yosys RTL Modules (explicit list, in order for analysis output)
+# Include configuration lists (RTL modules, PIM analyses)
 # =============================================================================
-RTL_MODULES := \
-    single_latch \
-    single_dff \
-    drisa_1t1c_nor \
-    drisa_1t1c_mixed \
-    full_adder_32bit \
+include $(SRC_DIR)/Makefile.inc
 
 YOSYS_LOGS  := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.log)
 YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
@@ -127,14 +123,7 @@ analyze-yosys: $(YOSYS_BLIFS)
 #   make analyze-pim                    - Run all predefined PIM configs
 #   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n>  - Run single config
 #
-# Predefined PIM analysis configurations: DRAM,PIM,SALP
-PIM_ANALYSES := \
-    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,1 \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,1 \
-
+# PIM analysis configurations are defined in Makefile.inc
 PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
 
 analyze-pim: analyze-cacti analyze-yosys

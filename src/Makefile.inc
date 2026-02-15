@@ -1,0 +1,33 @@
+# Makefile.inc - Configuration lists for PIM Area Model
+# Author: Deyuan Guo
+# Date: 02/15/2026
+#
+# This file contains lists that developers may extend locally.
+# It is included by the main Makefile.
+
+# =============================================================================
+# Yosys RTL Modules (explicit list, in order for analysis output)
+# =============================================================================
+# Add new RTL modules here. Each module should have:
+#   - src/pim_rtl/<module>/<module>.v
+#   - src/pim_rtl/<module>/synth.ys
+RTL_MODULES := \
+    single_latch \
+    single_dff \
+    drisa_1t1c_nor \
+    drisa_1t1c_mixed \
+    full_adder_32bit \
+
+# =============================================================================
+# PIM Area Analysis Configurations
+# =============================================================================
+# Format: DRAM_CONFIG,PIM_CONFIG,SALP
+# - DRAM_CONFIG: CACTI config name (without .cfg extension)
+# - PIM_CONFIG: PIM architecture config name (without .cfg extension)
+# - SALP: Subarray-level parallelism
+PIM_ANALYSES := \
+    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,1 \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,1 \
