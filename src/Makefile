@@ -20,12 +20,13 @@ CACTI      := $(REPO_ROOT)/cacti/cacti.sh
 YOSYS      := $(REPO_ROOT)/yosys/yosys
 
 # Directories (relative to src/)
-SRC_DIR        := $(REPO_ROOT)/src
-PIM_RTL_DIR    := $(SRC_DIR)/pim_rtl
-SCRIPTS_DIR    := $(SRC_DIR)/scripts
-CACTI_CFG_DIR  := $(SRC_DIR)/cacti_configs
-CACTI_OUT_DIR  := $(SRC_DIR)/results_cacti
-YOSYS_OUT_DIR  := $(SRC_DIR)/results_yosys
+SRC_DIR          := $(REPO_ROOT)/src
+PIM_RTL_DIR      := $(SRC_DIR)/pim_rtl
+SCRIPTS_DIR      := $(SRC_DIR)/scripts
+CACTI_CFG_DIR    := $(SRC_DIR)/configs_cacti
+CACTI_OUT_DIR    := $(SRC_DIR)/results_cacti
+YOSYS_OUT_DIR    := $(SRC_DIR)/results_yosys
+ANALYSIS_OUT_DIR := $(SRC_DIR)/results_analysis
 
 # =============================================================================
 # CACTI Configuration
@@ -50,7 +51,7 @@ YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 # =============================================================================
 # Phony Targets
 # =============================================================================
-.PHONY: all cacti yosys analyze clean help
+.PHONY: all cacti yosys analyze clean clean-cacti clean-yosys clean-analysis help
 
 # Default: run everything
 all: cacti yosys analyze
@@ -120,9 +121,13 @@ analyze-yosys: $(YOSYS_BLIFS)
 clean:
 	rm -rf $(CACTI_OUT_DIR)
 	rm -rf $(YOSYS_OUT_DIR)
+	rm -rf $(ANALYSIS_OUT_DIR)
 
 clean-cacti:
 	rm -rf $(CACTI_OUT_DIR)
 
 clean-yosys:
 	rm -rf $(YOSYS_OUT_DIR)
+
+clean-analysis:
+	rm -rf $(ANALYSIS_OUT_DIR)
