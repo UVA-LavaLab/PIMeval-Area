@@ -2,7 +2,7 @@
 # deyuan, 01/22/2026
 
 log "INFO: Read Verilog"
-read -sv single_latch.v
+read -sv add_int32.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
@@ -23,4 +23,8 @@ stat
 log "INFO: Tech Independent Mapping"
 techmap
 stat
-write_blif ../../build/single_latch/yosys.blif
+log "INFO: ABC Gate Mapping"
+# Map to: NOT (implicit), NAND, NOR, XOR, XNOR, MUX
+abc -g NAND,NOR,XOR,XNOR,MUX
+stat
+write_blif ../../yosys_results/full_adder_32bit/yosys.blif
