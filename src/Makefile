@@ -24,6 +24,7 @@ SRC_DIR          := $(REPO_ROOT)/src
 PIM_RTL_DIR      := $(SRC_DIR)/pim_rtl
 SCRIPTS_DIR      := $(SRC_DIR)/scripts
 CACTI_CFG_DIR    := $(SRC_DIR)/configs_cacti
+PIM_CFG_DIR      := $(SRC_DIR)/configs_pim_arch
 CACTI_OUT_DIR    := $(SRC_DIR)/results_cacti
 YOSYS_OUT_DIR    := $(SRC_DIR)/results_yosys
 ANALYSIS_OUT_DIR := $(SRC_DIR)/results_analysis
@@ -51,24 +52,28 @@ YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 # =============================================================================
 # Phony Targets
 # =============================================================================
-.PHONY: all cacti yosys analyze clean clean-cacti clean-yosys clean-analysis help
+.PHONY: all cacti yosys analyze analyze-cacti analyze-yosys analyze-pim analyze-pim-single clean clean-cacti clean-yosys clean-analysis help
 
 # Default: run everything
-all: cacti yosys analyze
+all: cacti yosys analyze analyze-pim
 
 help:
 	@echo "PIM Area Model Makefile"
 	@echo ""
 	@echo "Targets:"
-	@echo "  make         - Run all: CACTI, Yosys, and analysis"
-	@echo "  make cacti   - Run CACTI on all configs"
-	@echo "  make yosys   - Run Yosys synthesis on all RTL modules"
-	@echo "  make analyze - Run analysis scripts on results"
-	@echo "  make clean   - Remove all generated files"
+	@echo "  make              - Run all: CACTI, Yosys, and analysis"
+	@echo "  make cacti        - Run CACTI on all configs"
+	@echo "  make yosys        - Run Yosys synthesis on all RTL modules"
+	@echo "  make analyze      - Run CACTI and Yosys analysis scripts"
+	@echo "  make analyze-pim  - Run all predefined PIM area analyses"
+	@echo "  make clean        - Remove all generated files"
+	@echo ""
+	@echo "PIM Area Analysis:"
+	@echo "  make analyze-pim        - Run all predefined configs (-> results_analysis/pim_area_results.log)"
+	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<cacti> SALP=<n>  - Run single config"
 	@echo ""
 	@echo "Individual modules:"
 	@echo "  make yosys-<module>  - Synthesize a single module"
-	@echo "  make cacti-<config>  - Run CACTI on a single config"
 
 # =============================================================================
 # CACTI Rules
@@ -106,14 +111,65 @@ analyze: analyze-cacti analyze-yosys
 
 analyze-cacti: $(CACTI_LOGS)
 	@echo "=== CACTI Analysis ==="
+	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@for log in $(CACTI_LOGS); do \
 		name=$$(basename $$log .log); \
-		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(CACTI_OUT_DIR)/$$name.results 2>/dev/null || echo "[$$name: No results]"; \
+		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(ANALYSIS_OUT_DIR)/$$name 2>/dev/null || echo "[$$name: No results]"; \
 	done
 
 analyze-yosys: $(YOSYS_BLIFS)
 	@echo "=== Yosys Transistor Analysis ==="
-	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m))
+	@mkdir -p $(ANALYSIS_OUT_DIR)
+	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/yosys_transistors.log
+
+# PIM area analysis (requires CACTI and Yosys results)
+# Usage:
+#   make analyze-pim                    - Run all predefined PIM configs
+#   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n>  - Run single config
+#
+# Predefined PIM analysis configurations: DRAM,PIM,SALP
+PIM_ANALYSES := \
+    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,1 \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,1 \
+
+PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
+
+analyze-pim: analyze-cacti analyze-yosys
+	@echo "=== PIM Area Analysis ==="
+	@mkdir -p $(ANALYSIS_OUT_DIR)
+	@rm -f $(PIM_AREA_RESULTS)
+	@for cfg in $(PIM_ANALYSES); do \
+		dram=$$(echo $$cfg | cut -d',' -f1); \
+		pim=$$(echo $$cfg | cut -d',' -f2); \
+		salp=$$(echo $$cfg | cut -d',' -f3); \
+		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
+			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
+			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
+			-yosys_results $(ANALYSIS_OUT_DIR)/yosys_transistors.log \
+			-salp $$salp >> $(PIM_AREA_RESULTS); \
+		echo "" >> $(PIM_AREA_RESULTS); \
+	done
+	@echo ""
+	@echo "=== Summary ==="
+	@grep -E "(PIM Area Analysis:|DRAM Spec:|PIM Spec:|SALP:|Subarray Overhead:|Chip Overhead:)" $(PIM_AREA_RESULTS)
+	@echo ""
+	@echo "Full results: results_analysis/pim_area_results.log"
+
+# Single PIM analysis with custom parameters
+PIM  ?= pim_DRISA_1T1C_nor
+DRAM ?= cacti_DDR4_4Gb_DRISA_1T1C
+SALP ?= 1
+
+analyze-pim-single: analyze-cacti analyze-yosys
+	@echo "=== PIM Area Analysis (single) ==="
+	@python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
+		-dram_spec $(ANALYSIS_OUT_DIR)/$(DRAM).json \
+		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
+		-yosys_results $(ANALYSIS_OUT_DIR)/yosys_transistors.log \
+		-salp $(SALP)
 
 # =============================================================================
 # Clean
