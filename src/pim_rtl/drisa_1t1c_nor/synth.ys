@@ -27,4 +27,4 @@ log "INFO: ABC Gate Mapping"
 # Map to: NOT (implicit), NAND, NOR, XOR, XNOR, MUX
 abc -g NAND,NOR,XOR,XNOR,MUX
 stat
-write_blif ../../yosys_results/drisa_1t1c_nor/yosys.blif
+write_blif ../../results_yosys/drisa_1t1c_nor/yosys.blif

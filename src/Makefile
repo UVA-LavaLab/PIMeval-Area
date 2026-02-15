@@ -24,8 +24,8 @@ SRC_DIR        := $(REPO_ROOT)/src
 PIM_RTL_DIR    := $(SRC_DIR)/pim_rtl
 SCRIPTS_DIR    := $(SRC_DIR)/scripts
 CACTI_CFG_DIR  := $(SRC_DIR)/cacti_configs
-CACTI_OUT_DIR  := $(SRC_DIR)/cacti_results
-YOSYS_OUT_DIR  := $(SRC_DIR)/yosys_results
+CACTI_OUT_DIR  := $(SRC_DIR)/results_cacti
+YOSYS_OUT_DIR  := $(SRC_DIR)/results_yosys
 
 # =============================================================================
 # CACTI Configuration
