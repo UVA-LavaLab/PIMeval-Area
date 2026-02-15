@@ -117,6 +117,7 @@ analyze-yosys: $(YOSYS_BLIFS)
 	@echo "=== Yosys Transistor Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/transistor_results.log
+	@cat $(ANALYSIS_OUT_DIR)/transistor_results.log
 
 # PIM area analysis (requires CACTI and Yosys results)
 # Usage:

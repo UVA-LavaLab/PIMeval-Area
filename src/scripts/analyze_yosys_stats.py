@@ -17,13 +17,14 @@ import re
 import argparse
 
 # =============================================================================
-# Transistor counts for Yosys primitive cells (after techmap)
+# Transistor counts for Yosys primitive gates (after techmap)
 #
-# Cell names are defined in: yosys/techlibs/common/simcells.v
+# Gate names are defined in: yosys/techlibs/common/simcells.v
+# Reference: https://yosyshq.readthedocs.io/projects/yosys/en/latest/cell_index.html
 #
-# Only basic combinational gates have assigned transistor counts.
-# Complex combinational gates and sequential elements are placeholders (None).
-# Add transistor counts as needed when they appear in your designs.
+# Transistor count of each gate is estimated based on optimal stable design.
+# Some gates are not used with None transistor count as placeholders.
+# Add transistor counts as needed when they appear in designs.
 # =============================================================================
 
 TRANSISTOR_COUNTS = {
@@ -42,7 +43,7 @@ TRANSISTOR_COUNTS = {
     '$_BUF_': 4,           # Buffer: 2 inverters
 
     # -------------------------------------------------------------------------
-    # Complex Combinational Gates (placeholders - add as needed)
+    # Complex Combinational Gates
     # -------------------------------------------------------------------------
     '$_ANDNOT_': None,     # a AND (NOT b)
     '$_ORNOT_': None,      # a OR (NOT b)
@@ -53,59 +54,59 @@ TRANSISTOR_COUNTS = {
     '$_TBUF_': None,       # Tri-state buffer
 
     # -------------------------------------------------------------------------
-    # Sequential Elements - Latches (placeholders - add as needed)
+    # Sequential Elements - Latches
     # -------------------------------------------------------------------------
     '$_DLATCH_P_': 8,      # D-latch, positive level enable
     '$_DLATCH_N_': 8,      # D-latch, negative level enable
-    '$_DLATCH_PP0_': None, # D-latch with async reset to 0
-    '$_DLATCH_PP1_': None, # D-latch with async reset to 1
-    '$_DLATCH_PN0_': None,
-    '$_DLATCH_PN1_': None,
-    '$_DLATCH_NP0_': None,
-    '$_DLATCH_NP1_': None,
-    '$_DLATCH_NN0_': None,
-    '$_DLATCH_NN1_': None,
+    '$_DLATCH_PP0_': 12,   # D-latch, pos edge, pos async reset to 0
+    '$_DLATCH_PP1_': 12,   # D-latch, pos edge, pos async reset to 1
+    '$_DLATCH_PN0_': 12,   # D-latch, pos edge, neg async reset to 0
+    '$_DLATCH_PN1_': 12,   # D-latch, pos edge, neg async reset to 1
+    '$_DLATCH_NP0_': 12,   # D-latch, neg edge, pos async reset to 0
+    '$_DLATCH_NP1_': 12,   # D-latch, neg edge, neg async reset to 1
+    '$_DLATCH_NN0_': 12,   # D-latch, neg edge, neg async reset to 0
+    '$_DLATCH_NN1_': 12,   # D-latch, neg edte, neg async reset to 1
 
     # -------------------------------------------------------------------------
-    # Sequential Elements - D Flip-Flops (placeholders - add as needed)
+    # Sequential Elements - D Flip-Flops
     # -------------------------------------------------------------------------
     '$_DFF_P_': 12,        # DFF, positive edge clock
     '$_DFF_N_': 12,        # DFF, negative edge clock
-    '$_DFF_PP0_': 20,      # DFF, pos edge, pos async reset to 0
-    '$_DFF_PP1_': None,    # DFF, pos edge, pos async reset to 1
-    '$_DFF_PN0_': None,    # DFF, pos edge, neg async reset to 0
-    '$_DFF_PN1_': None,
-    '$_DFF_NP0_': None,
-    '$_DFF_NP1_': None,
-    '$_DFF_NN0_': None,
-    '$_DFF_NN1_': None,
+    '$_DFF_PP0_': 18,      # DFF, pos edge, pos async reset to 0
+    '$_DFF_PP1_': 18,      # DFF, pos edge, pos async reset to 1
+    '$_DFF_PN0_': 18,      # DFF, pos edge, neg async reset to 0
+    '$_DFF_PN1_': 18,      # DFF, pos edge, neg async reset to 1
+    '$_DFF_NP0_': 18,      # DFF, neg edge, pos async reset to 0
+    '$_DFF_NP1_': 18,      # DFF, neg edge, neg async reset to 1
+    '$_DFF_NN0_': 18,      # DFF, neg edge, neg async reset to 0
+    '$_DFF_NN1_': 18,      # DFF, neg edge, neg async reset to 1
 
     # -------------------------------------------------------------------------
-    # Sequential Elements - DFF with Enable (placeholders - add as needed)
+    # Sequential Elements - DFF with Enable
     # -------------------------------------------------------------------------
-    '$_DFFE_PP_': None,    # DFF with enable, pos edge, pos enable
-    '$_DFFE_PN_': None,
-    '$_DFFE_NP_': None,
-    '$_DFFE_NN_': None,
-    '$_DFFE_PP0P_': None,  # DFF with enable and async reset
-    '$_DFFE_PP0N_': None,
-    '$_DFFE_PP1P_': None,
-    '$_DFFE_PP1N_': None,
+    '$_DFFE_PP_': 18,      # DFF with enable, pos edge, pos enable
+    '$_DFFE_PN_': 18,      # DFF with enable, pos edge, neg enable
+    '$_DFFE_NP_': 18,      # DFF with enable, neg edge, pos enable
+    '$_DFFE_NN_': 18,      # DFF with enable, neg edge, neg enable
+    '$_DFFE_PP0P_': 24,    # DFF with enable and async reset
+    '$_DFFE_PP0N_': 24,    # DFF with enable and async reset
+    '$_DFFE_PP1P_': 24,    # DFF with enable and async reset
+    '$_DFFE_PP1N_': 24,    # DFF with enable and async reset
 
     # -------------------------------------------------------------------------
-    # Sequential Elements - DFF with Sync Reset (placeholders - add as needed)
+    # Sequential Elements - DFF with Sync Reset
     # -------------------------------------------------------------------------
-    '$_SDFF_PP0_': None,   # DFF with sync reset to 0
-    '$_SDFF_PP1_': None,   # DFF with sync reset to 1
-    '$_SDFF_PN0_': None,
-    '$_SDFF_PN1_': None,
-    '$_SDFF_NP0_': None,
-    '$_SDFF_NP1_': None,
-    '$_SDFF_NN0_': None,
-    '$_SDFF_NN1_': None,
+    '$_SDFF_PP0_': 18,     # DFF with sync reset to 0
+    '$_SDFF_PP1_': 18,     # DFF with sync reset to 1
+    '$_SDFF_PN0_': 18,
+    '$_SDFF_PN1_': 18,
+    '$_SDFF_NP0_': 18,
+    '$_SDFF_NP1_': 18,
+    '$_SDFF_NN0_': 18,
+    '$_SDFF_NN1_': 18,
 
     # -------------------------------------------------------------------------
-    # SR Latches/Flip-Flops (placeholders - add as needed)
+    # SR Latches/Flip-Flops
     # -------------------------------------------------------------------------
     '$_SR_PP_': None,      # SR latch
     '$_SR_PN_': None,

@@ -17,6 +17,12 @@ RTL_MODULES := \
     drisa_1t1c_nor \
     drisa_1t1c_mixed \
     full_adder_32bit \
+    fulcrum_bitwise \
+    fulcrum_int_add32 \
+    fulcrum_int_mul32 \
+    fulcrum_fp_add32 \
+    fulcrum_fp_mul32 \
+    fulcrum_regfile \
 
 # =============================================================================
 # PIM Area Analysis Configurations
