@@ -268,7 +268,7 @@ def main():
     parser = argparse.ArgumentParser(
         description='Analyze transistor counts from Yosys synthesis log files.')
     parser.add_argument('result_dirs', nargs='+', help='Yosys result directories')
-    parser.add_argument('-o', '--output', help='Output file path (e.g., results_analysis/yosys_transistors.log)')
+    parser.add_argument('-o', '--output', help='Output file path (e.g., results_analysis/transistor_results.log)')
     args = parser.parse_args()
 
     all_output = []

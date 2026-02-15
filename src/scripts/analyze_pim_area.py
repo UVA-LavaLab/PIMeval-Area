@@ -90,7 +90,7 @@ class PimAreaModel:
         if not self.yosys_results_path:
             # Try to find it relative to dram_spec
             base_dir = os.path.dirname(self.dram_spec_path)
-            candidate = os.path.join(base_dir, 'yosys_transistors.log')
+            candidate = os.path.join(base_dir, 'transistor_results.log')
             if os.path.exists(candidate):
                 self.yosys_results_path = candidate
 

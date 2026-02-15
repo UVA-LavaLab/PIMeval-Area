@@ -116,7 +116,7 @@ analyze-cacti: $(CACTI_LOGS)
 analyze-yosys: $(YOSYS_BLIFS)
 	@echo "=== Yosys Transistor Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/yosys_transistors.log
+	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/transistor_results.log
 
 # PIM area analysis (requires CACTI and Yosys results)
 # Usage:
@@ -137,7 +137,7 @@ analyze-pim: analyze-cacti analyze-yosys
 		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
 			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
-			-yosys_results $(ANALYSIS_OUT_DIR)/yosys_transistors.log \
+			-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
 			-salp $$salp >> $(PIM_AREA_RESULTS); \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
@@ -157,7 +157,7 @@ analyze-pim-single: analyze-cacti analyze-yosys
 	@python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
 		-dram_spec $(ANALYSIS_OUT_DIR)/$(DRAM).json \
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
-		-yosys_results $(ANALYSIS_OUT_DIR)/yosys_transistors.log \
+		-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
 		-salp $(SALP)
 
 # =============================================================================
