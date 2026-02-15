@@ -16,7 +16,9 @@ RTL_MODULES := \
     single_dff \
     drisa_1t1c_nor \
     drisa_1t1c_mixed \
-    full_adder_32bit \
+    int_add32 \
+    int_mul32 \
+    int_mul32_truncated \
     fulcrum_bitwise \
     fulcrum_int_add32 \
     fulcrum_int_mul32 \
