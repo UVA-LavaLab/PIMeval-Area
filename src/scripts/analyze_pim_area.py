@@ -177,6 +177,10 @@ class PimAreaModel:
                 elif comp_type == 'row_specific':
                     component['num_rows_per_feature'] = config.getfloat(
                         section, 'num_rows_per_feature', fallback=1.0)
+                    # Optional: explicit feature count overrides row-based calculation
+                    if config.has_option(section, 'num_features_per_subarray'):
+                        component['num_features_per_subarray'] = config.getint(
+                            section, 'num_features_per_subarray')
                 elif comp_type == 'subarray_specific':
                     component['num_features_per_subarray'] = config.getint(
                         section, 'num_features_per_subarray', fallback=1)
@@ -287,8 +291,12 @@ class PimAreaModel:
                 cols_per_feature = comp.get('num_columns_per_feature', 1.0)
                 num_features = cols / cols_per_feature
             elif comp_type == 'row_specific':
-                rows_per_feature = comp.get('num_rows_per_feature', 1.0)
-                num_features = rows / rows_per_feature
+                # Use explicit count if specified, otherwise calculate from rows
+                if 'num_features_per_subarray' in comp:
+                    num_features = comp['num_features_per_subarray']
+                else:
+                    rows_per_feature = comp.get('num_rows_per_feature', 1.0)
+                    num_features = rows / rows_per_feature
             elif comp_type == 'subarray_specific':
                 num_features = comp.get('num_features_per_subarray', 1)
             elif comp_type == 'higher_level':
