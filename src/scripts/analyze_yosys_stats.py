@@ -65,7 +65,7 @@ TRANSISTOR_COUNTS = {
     '$_DLATCH_NP0_': 12,   # D-latch, neg edge, pos async reset to 0
     '$_DLATCH_NP1_': 12,   # D-latch, neg edge, neg async reset to 1
     '$_DLATCH_NN0_': 12,   # D-latch, neg edge, neg async reset to 0
-    '$_DLATCH_NN1_': 12,   # D-latch, neg edte, neg async reset to 1
+    '$_DLATCH_NN1_': 12,   # D-latch, neg edge, neg async reset to 1
 
     # -------------------------------------------------------------------------
     # Sequential Elements - D Flip-Flops

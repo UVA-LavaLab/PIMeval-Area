@@ -57,6 +57,8 @@ class PimAreaModel:
         self.output_path = ''
         self.salp = 1  # Will be resolved to numeric value after reading DRAM spec
         self.salp_str = '1'  # Original string value for display
+        self.sa_tr_area_factor = 1.0   # Area multiplier for row/col transistors
+        self.std_tr_area_factor = 4.0  # Area multiplier for std transistors
 
         # DRAM parameters (from CACTI JSON)
         self.dram = {
@@ -98,6 +100,10 @@ class PimAreaModel:
                             help='Yosys transistor results file (default: auto-detect)')
         parser.add_argument('-salp', type=str, default='1',
                             help='Subarray-level parallelism: N, half, or full (default: 1)')
+        parser.add_argument('-sa_tr_area_factor', type=float, default=1.0,
+                            help='Area multiplier for row/col transistors within subarray (default: 1.0)')
+        parser.add_argument('-std_tr_area_factor', type=float, default=4.0,
+                            help='Area multiplier for standard transistors at subarray or higher level (default: 4.0)')
         parser.add_argument('-o', '--output', type=str, default='',
                             help='Output file path (default: stdout)')
 
@@ -107,6 +113,8 @@ class PimAreaModel:
         self.pim_spec_path = parsed.pim_spec
         self.yosys_results_path = parsed.yosys_results
         self.salp_str = parsed.salp.lower()
+        self.sa_tr_area_factor = parsed.sa_tr_area_factor
+        self.std_tr_area_factor = parsed.std_tr_area_factor
         self.output_path = parsed.output
 
         # Auto-detect yosys results path
@@ -315,6 +323,9 @@ class PimAreaModel:
             lines.append(f"  SALP:                      {self.salp} ({self.salp_str})")
         else:
             lines.append(f"  SALP:                      {self.salp}")
+        if self.sa_tr_area_factor != 1.0 or self.std_tr_area_factor != 4.0:
+            lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
+            lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
         lines.append("")
 
         # Compute key ratios
@@ -398,9 +409,9 @@ class PimAreaModel:
             # - row/column-specific: use logic_tr_area (near memory array)
             # - subarray/higher-level: use std_logic_tr_area (standard cells)
             if comp_type in ('row_specific', 'column_specific'):
-                tr_area = logic_tr_area_um2
+                tr_area = logic_tr_area_um2 * self.sa_tr_area_factor
             else:
-                tr_area = std_logic_tr_area_um2
+                tr_area = std_logic_tr_area_um2 * self.std_tr_area_factor
 
             comp_area_um2 = num_features * num_tr * tr_area
             total_pim_area_per_subarray_um2 += comp_area_um2

@@ -27,24 +27,37 @@ RTL_MODULES := \
     fulcrum_regfile \
 
 # =============================================================================
+# PIM Area Analysis Parameters (can be overridden from command line)
+# =============================================================================
+# PIM SALP can be half, full, or a specific integer
+# Usage: make analyze-pim PIM_SALP=full
+PIM_SALP ?= half
+# Area multiplier for row/col transistors within subarray
+# Usage: make analyze-pim PIM_SA_TR_AREA_FACTOR=2.0
+PIM_SA_TR_AREA_FACTOR ?= 1.0
+# Area multiplier for standard transistors at subarray or higher level
+# Usage: make analyze-pim PIM_STD_TR_AREA_FACTOR=2.0
+PIM_STD_TR_AREA_FACTOR ?= 4.0
+
+# =============================================================================
 # PIM Area Analysis Configurations
 # =============================================================================
 # Format: DRAM_CONFIG,PIM_CONFIG,SALP
 # - DRAM_CONFIG: CACTI config name (without .cfg extension)
 # - PIM_CONFIG: PIM architecture config name (without .cfg extension)
-# - SALP: Subarray-level parallelism (half of #subarray by default)
+# - SALP: Uses $(PIM_SALP) variable defined above
 PIM_ANALYSES := \
-    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,half \
-    cacti_DDR4_1Gb_ReDRAM,pim_ReDRAM,half \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,half \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,half \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,half \
-    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,half \
-    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,half \
-    cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,half \
-    cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,half \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,half \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,half \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,half \
-    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,half \
-    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,half \
+    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,$(PIM_SALP) \
+    cacti_DDR4_1Gb_ReDRAM,pim_ReDRAM,$(PIM_SALP) \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,$(PIM_SALP) \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,$(PIM_SALP) \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,$(PIM_SALP) \
+    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,$(PIM_SALP) \
+    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,$(PIM_SALP) \

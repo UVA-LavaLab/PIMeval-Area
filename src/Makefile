@@ -35,7 +35,6 @@ ANALYSIS_OUT_DIR := $(SRC_DIR)/results_analysis
 # =============================================================================
 CACTI_CONFIGS := $(wildcard $(CACTI_CFG_DIR)/*.cfg)
 CACTI_LOGS    := $(patsubst $(CACTI_CFG_DIR)/%.cfg,$(CACTI_OUT_DIR)/%.log,$(CACTI_CONFIGS))
-CACTI_RESULTS := $(patsubst $(CACTI_CFG_DIR)/%.cfg,$(CACTI_OUT_DIR)/%.results.txt,$(CACTI_CONFIGS))
 
 # =============================================================================
 # Include configuration lists (RTL modules, PIM analyses)
@@ -68,6 +67,13 @@ help:
 	@echo "  make analyze-pim        - Run all predefined configs (-> results_analysis/pim_area_results.log)"
 	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<cacti> SALP=<n>  - Run single config"
 	@echo ""
+	@echo "PIM Analysis Parameters (can override on command line):"
+	@echo "  PIM_SALP=<half|full|N>      - Subarray-level parallelism (default: half)"
+	@echo "  PIM_SA_TR_AREA_FACTOR=<f>   - Area multiplier for row/col transistors (default: 1.0)"
+	@echo "  PIM_STD_TR_AREA_FACTOR=<f>  - Area multiplier for standard cell transistors (default: 4.0)"
+	@echo ""
+	@echo "  Example: make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0"
+	@echo ""
 	@echo "Individual modules:"
 	@echo "  make yosys-<module>  - Synthesize a single module"
 
@@ -80,10 +86,6 @@ $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg
 	@echo "==> CACTI: $*"
 	@mkdir -p $(CACTI_OUT_DIR)
 	cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
-
-# Analyze CACTI results (generates .results.log and .json files)
-$(CACTI_OUT_DIR)/%.results.log $(CACTI_OUT_DIR)/%.json: $(CACTI_OUT_DIR)/%.log
-	@python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $< -o $(CACTI_OUT_DIR)/$*
 
 # =============================================================================
 # Yosys Rules
@@ -139,7 +141,9 @@ analyze-pim: analyze-cacti analyze-yosys
 			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
 			-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
-			-salp $$salp >> $(PIM_AREA_RESULTS); \
+			-salp $$salp \
+			-sa_tr_area_factor $(PIM_SA_TR_AREA_FACTOR) \
+			-std_tr_area_factor $(PIM_STD_TR_AREA_FACTOR) >> $(PIM_AREA_RESULTS); \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
 	@echo ""
@@ -150,7 +154,9 @@ analyze-pim: analyze-cacti analyze-yosys
 # Single PIM analysis with custom parameters
 PIM  ?= pim_DRISA_1T1C_nor
 DRAM ?= cacti_DDR4_4Gb_DRISA_1T1C
-SALP ?= 1
+SALP ?= $(PIM_SALP)
+SA_TR_FACTOR ?= $(PIM_SA_TR_AREA_FACTOR)
+STD_TR_FACTOR ?= $(PIM_STD_TR_AREA_FACTOR)
 
 analyze-pim-single: analyze-cacti analyze-yosys
 	@echo "=== PIM Area Analysis (single) ==="
@@ -158,7 +164,9 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		-dram_spec $(ANALYSIS_OUT_DIR)/$(DRAM).json \
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
 		-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
-		-salp $(SALP)
+		-salp $(SALP) \
+		-sa_tr_area_factor $(SA_TR_FACTOR) \
+		-std_tr_area_factor $(STD_TR_FACTOR)
 
 # =============================================================================
 # Clean
