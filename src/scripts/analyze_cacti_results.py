@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 Analyze CACTI log files and extract key parameters for analytical modeling.
-Outputs both human-readable (.log) and machine-readable (.json) formats.
+Outputs both human-readable (.results.log) and machine-readable (.json) formats.
 Author: Deyuan Guo
 Date: 02/15/2026
 """
 
-import re
-import json
 import argparse
+import json
+import os
+import re
 
 
 def extract_value(lines, pattern, value_type=float):
@@ -33,7 +34,7 @@ def parse_cacti_log(filepath):
     # ==========================================================================
     # Memory Parameters
     # ==========================================================================
-    results['total_memory_size_gb'] = extract_value(lines, r'Total memory size \(Gb\):\s*([\d.]+)')
+    results['total_memory_size_Gb'] = extract_value(lines, r'Total memory size \(Gb\):\s*([\d.]+)')
     results['num_banks'] = extract_value(lines, r'Number of banks:\s*(\d+)', int)
     results['tech_size_nm'] = extract_value(lines, r'Technology size \(nm\):\s*(\d+)', int)
     results['rows_in_subarray'] = extract_value(lines, r'# rows in subarray:\s*(\d+)', int)
@@ -156,12 +157,12 @@ def format_results(params, derived, filepath):
     """Format results as a string for human-readable output."""
     lines = []
     lines.append("=" * 70)
-    lines.append(f"CACTI Results Extraction: {filepath}")
+    lines.append(f"CACTI Results Extraction: {os.path.basename(filepath)}")
     lines.append("=" * 70)
 
     # Memory Parameters
     lines.append("\n--- Memory Parameters ---")
-    lines.append(f"  Total memory size (Gb):    {params.get('total_memory_size_gb', 'N/A')}")
+    lines.append(f"  Total memory size (Gb):    {params.get('total_memory_size_Gb', 'N/A')}")
     lines.append(f"  Number of banks:           {params.get('num_banks', 'N/A')}")
     lines.append(f"  Technology size (nm):      {params.get('tech_size_nm', 'N/A')}")
     lines.append(f"  # rows in subarray:        {params.get('rows_in_subarray', 'N/A')}")
@@ -274,7 +275,7 @@ def print_results(params, derived, filepath):
 def main():
     parser = argparse.ArgumentParser(description='Analyze CACTI log files and extract key parameters.')
     parser.add_argument('logfile', help='Path to CACTI log file')
-    parser.add_argument('-o', '--output', help='Output base path (generates .log and .json files)')
+    parser.add_argument('-o', '--output', help='Output base path (generates .results.log and .json files)')
     parser.add_argument('--stdout', action='store_true', help='Also print to stdout')
     args = parser.parse_args()
 
@@ -288,8 +289,8 @@ def main():
     json_output = json.dumps({'params': params, 'derived': derived}, indent=2)
 
     if args.output:
-        # Write .log file
-        log_path = args.output + '.log'
+        # Write .results.log file
+        log_path = args.output + '.results.log'
         with open(log_path, 'w') as f:
             f.write(log_output + '\n')
         print(f"Written: {log_path}")

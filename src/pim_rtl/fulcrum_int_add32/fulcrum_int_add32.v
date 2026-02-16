@@ -1,6 +1,5 @@
 // Fulcrum 32-bit Integer Adder
 // Based on GearBoxRTL/adder.v
-// Cleaned up for synthesis
 // Reference: https://github.com/MarziehLenjani/GearBoxRTL
 
 module fulcrum_int_add32 (

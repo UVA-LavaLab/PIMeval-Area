@@ -32,19 +32,19 @@ RTL_MODULES := \
 # Format: DRAM_CONFIG,PIM_CONFIG,SALP
 # - DRAM_CONFIG: CACTI config name (without .cfg extension)
 # - PIM_CONFIG: PIM architecture config name (without .cfg extension)
-# - SALP: Subarray-level parallelism
+# - SALP: Subarray-level parallelism (half of #subarray by default)
 PIM_ANALYSES := \
-    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
-    cacti_DDR4_1Gb_ReDRAM,pim_ReDRAM,1 \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,1 \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,1 \
-    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,1 \
-    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,1 \
-    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,half \
+    cacti_DDR4_1Gb_ReDRAM,pim_ReDRAM,half \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,half \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,half \
+    cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,half \
+    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,half \
+    cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,half \
+    cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,half \
+    cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,half \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,half \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,half \
+    cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,half \
+    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,half \
+    cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,half \

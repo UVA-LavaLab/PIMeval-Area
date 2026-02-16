@@ -81,9 +81,9 @@ $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg
 	@mkdir -p $(CACTI_OUT_DIR)
 	cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
 
-# Analyze CACTI results (generates .log and .json files)
-$(CACTI_OUT_DIR)/%.results.log $(CACTI_OUT_DIR)/%.results.json: $(CACTI_OUT_DIR)/%.log
-	@python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $< -o $(CACTI_OUT_DIR)/$*.results
+# Analyze CACTI results (generates .results.log and .json files)
+$(CACTI_OUT_DIR)/%.results.log $(CACTI_OUT_DIR)/%.json: $(CACTI_OUT_DIR)/%.log
+	@python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $< -o $(CACTI_OUT_DIR)/$*
 
 # =============================================================================
 # Yosys Rules
@@ -144,9 +144,8 @@ analyze-pim: analyze-cacti analyze-yosys
 	done
 	@echo ""
 	@echo "=== Summary ==="
-	@grep -E "(PIM Area Analysis:|DRAM Spec:|PIM Spec:|SALP:|Subarray Overhead:|Chip Overhead:)" $(PIM_AREA_RESULTS)
 	@echo ""
-	@echo "Full results: results_analysis/pim_area_results.log"
+	@cat $(PIM_AREA_RESULTS)
 
 # Single PIM analysis with custom parameters
 PIM  ?= pim_DRISA_1T1C_nor
