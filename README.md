@@ -2,82 +2,176 @@
 
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
-## PIMAreaModel
+## Overview
 
-This repository contains a lightweight yet effective DRAM Processing-in-Memory (PIM) area model for comparative PIM study:
-- Allowing fair comparisons across different PIM architectures on a common baseline
-- Helping discover mismatches and inconsistencies in prior published results
+This repository provides a lightweight yet effective DRAM Processing-in-Memory (PIM) area model for comparative PIM study:
+- Enabling fair comparisons across different PIM architectures on a common DRAM baseline
+- Helping identify mismatches and inconsistencies in prior published results
 
-The key idea is to normalize diverse PIM hardware components into the smallest units on a DRAM chip, such as logic gates, transistors, 1T1C cells, and FF.
-Then this model calculates area overhead at subarray and chip level, based on consistent DRAM configuration, subarray-level parallelism (SALP), and technology node.
+The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts via Yosys synthesis and gate-level analysis. Area overhead is then calculated using the ratio between logic transistor area and 1T1C memory cell area, combined with DRAM dimensions from CACTI. The model supports configurable subarray-level parallelism (SALP) and technology-specific area scaling factors.
 
-## How to use
+## Analysis Flow
 
 ```
-./dram_pim_area_model.py -d <dram_config> -p <pim_config> -s <SALP>
+  DRAM Specification                      PIM RTL Modules
+  (CACTI configs)                         (Verilog)
+        |                                      |
+        v                                      v
+     [CACTI]                                [Yosys]
+        |                                      |
+        v                                      v
+  results_cacti/*.log                   results_yosys/*/yosys.log
+        |                                      |
+        v                                      v
+  [analyze_cacti_results.py]         [analyze_yosys_stats.py]
+        |                                      |
+        v                                      v
+  results_analysis/*.json             results_analysis/transistor_results.log
+        |                                      |
+        +----------------+   +-----------------+
+                         |   |
+                         v   v
+              +---------------------------+
+              |   analyze_pim_area.py     |
+              |   + PIM arch config       |
+              |   + SALP parameter        |
+              +---------------------------+
+                         |
+                         v
+              results_analysis/pim_area_results.log
 ```
-Where `dram_config` provides DRAM configuration parameters such as dimensions.
-`pim_config` provides the area cost modeling of PIM hardware components.
-`SALP` is subarray-level parallelism, indicating how many PIM-enabled subarraies in a bank.
 
 ## Supported PIM Architectures
 
-- ComputeDRAM
-- SIMDRAM
-- ReDRAM
-- FlexiDRAM
-- DRISA 1T1C-nor
-- DRISA 1T1C-mixed
-- DRISA 1T1C-adder
-- DRAM-AP
-- Fulcrum-INT
-- Fulcrum-INT/FP
+| Architecture | Type | Components | Reference |
+|--------------|------|------------|-----------|
+| ReDRAM       | Analog | VTC-SA | [ICCAD'19](https://doi.org/10.1109/ICCAD45719.2019.8942101) |
+| FlexiDRAM    | Analog | VTC-SA | [ASPLOS'23](https://doi.org/10.1145/3575693.3575748) |
+| DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
+| Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
 
-## Area model verification and accuracy
+## How to Use
 
-### [DRISA](https://doi.org/10.1145/3123939.3123977) 1T1C variants (256-row x 2048-column subarray)
+### Prerequisites
+
+- Python 3
+- C++ compiler and libraries (for building CACTI and Yosys)
+
+### Quick Start
+
+Clone the repository with submodules:
+```bash
+git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMAreaModel.git
+cd PIMAreaModel
+```
+
+Build CACTI:
+```bash
+cd cacti
+make -j
+cd ..
+```
+
+Build Yosys:
+```bash
+cd yosys
+make -j
+cd ..
+```
+
+Run the analysis:
+```bash
+cd src/
+make              # Run all: CACTI, Yosys, and analysis
+make help         # Show all available targets and parameters
+```
+
+### Individual Targets
+
+```bash
+make cacti        # Run CACTI on all configs
+make yosys        # Run Yosys synthesis on all RTL modules
+make analyze      # Run CACTI and Yosys analysis scripts
+make analyze-pim  # Run all predefined PIM area analyses
+make clean        # Remove all generated files
+```
+
+### Single PIM Analysis
+
+```bash
+make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_arch_baseline SALP=32
+```
+
+### Key Parameters
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
+| `PIM_SA_TR_AREA_FACTOR` | Area multiplier for row/column transistors | `1.0` |
+| `PIM_STD_TR_AREA_FACTOR` | Area multiplier for standard cell transistors | `4.0` |
+
+Example with custom parameters:
+```bash
+make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0
+```
+
+## Area Overhead Results
+
+### DRISA 1T1C Variants (4Gb, 256-row x 8192-column subarray, SALP=128 half)
+
+| Config | Subarray Overhead | Chip Overhead |
+|--------|-------------------|---------------|
+| DRISA 1T1C-nor | 25.48% | 10.17% |
+| DRISA 1T1C-mixed | 76.44% | 30.52% |
+| DRISA 1T1C-adder | 52.56% | 20.98% |
+
+### Fulcrum Variants (8Gb HBM, 512-row x 8192-column subarray, SALP=16 half)
+
+| Config | Subarray Overhead | Chip Overhead |
+|--------|-------------------|---------------|
+| Fulcrum INT | 90.23% | 34.01% |
+| Fulcrum INT/FP | 157.83% | 59.50% |
+
+### ReDRAM (1Gb, 1024-row x 1024-column subarray, SALP=2 half)
+
+| Config | Subarray Overhead | Chip Overhead |
+|--------|-------------------|---------------|
+| ReDRAM | 8.01% | 3.43% |
+
+### Cross-Architecture Comparison (DDR4 8Gb x16 3200, SALP=half)
+
+Normalized comparison on a common 8Gb DDR4 baseline (1024-row x 16384-column subarray):
+
+| PIM Architecture | Subarray Overhead | Chip Overhead |
+|------------------|-------------------|---------------|
+| Baseline (no PIM) | 0.00% | 0.00% |
+| ReDRAM | 18.65% | 6.69% |
+| FlexiDRAM | 9.95% | 3.57% |
+| DRISA 1T1C-nor | 9.95% | 3.57% |
+| DRISA 1T1C-mixed | 29.85% | 10.70% |
+| DRISA 1T1C-adder | 20.52% | 7.36% |
+| Fulcrum INT | 40.30% | 14.45% |
+| Fulcrum INT/FP | 60.71% | 21.77% |
+
+## Source Code Organization
 
 ```
-./dram_pim_area_model.py -d config_dram/dram_config_DRISA_baseline.cfg
+src/
+  Makefile              # Main build script
+  Makefile.inc          # Configuration lists (RTL modules, PIM analyses)
+  configs_cacti/        # CACTI configuration files
+  configs_pim_arch/     # PIM architecture configuration files
+  pim_rtl/              # Verilog RTL modules for PIM components
+  scripts/              # Python analysis scripts
+    analyze_cacti_results.py   # Parse CACTI output
+    analyze_yosys_stats.py     # Count transistors from Yosys
+    analyze_pim_area.py        # Calculate PIM area overhead
+  results_cacti/        # Raw CACTI output logs
+  results_yosys/        # Raw Yosys synthesis logs
+  results_analysis/     # Analysis results (JSON, transistor counts, PIM area)
 ```
-DRISA 1T1C baseline: 8Gb, reported chip area **60.44 mm^2**. This model gives **59.39 mm^2**.
 
-```
-./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_nor.cfg -s 16
-```
-DRISA 1T1C-nor: 4Gb, reported chip area **54.90 mm^2**. This model gives **53.85 mm^2**.
+## Contact
 
-```
-./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_mixed.cfg -s 16
-```
-DRISA 1T1C-mixed: 4Gb, reported chip area **65.22 mm^2**. This model gives **65.92 mm^2**.
-
-```
-./dram_pim_area_model.py -d config_dram/dram_config_DRISA_1T1C.cfg -p config_pim/pim_DRISA_1T1C_adder.cfg -s 16
-```
-DRISA 1T1C-adder: 4Gb, reported chip area **90.91 mm^2**. This model gives **90.33 mm^2**.
-
-### [Fulcrum](https://doi.org/10.1109/HPCA47549.2020.00052) variants (512-row x 8192-column subarray)
-
-```
-./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg 
-```
-Fulcrum baseline: 8Gb HBM layer, reported area **34.95 mm^2**. This model gives **35.04 mm^2**.
-
-```
-./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg -p config_pim/pim_Fulcrum_INT.cfg -s 16
-```
-Fulcrum w/ integer ALPU: reported area **51.74 ~ 54 mm^2**. This model gives **52.25 mm^2**.
-
-```
-./dram_pim_area_model.py -d config_dram/dram_config_Fulcrum.cfg -p config_pim/pim_Fulcrum_INT_FP.cfg -s 16
-```
-Fulcrum w/ integer/FP ALPU: reported area **55.25 ~ 63.3 mm^2**. This model gives **58.77 mm^2**.
-
-### [ReDRAM](https://doi.org/10.1109/ICCAD45719.2019.8942101) (1024-row x 256-column subarray)
-
-```
-./dram_pim_area_model.py -d config_dram/dram_config_ReDRAM.cfg -p config_pim/pim_ReDRAM.cfg -s 16
-```
-ReDRAM: Reported chip-level area overlead **1.14x**. This model gives **1.17x**. 
-
+* Deyuan Guo - dg7vp AT virginia DOT edu
+* Kevin Skadron - skadron AT virginia DOT edu
