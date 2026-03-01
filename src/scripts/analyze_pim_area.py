@@ -46,6 +46,182 @@ DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
 
 
+# =============================================================================
+# Data structures for analysis results
+# =============================================================================
+
+class DramSpec:
+    """DRAM area specification, either baseline (from CACTI) or scaled."""
+
+    def __init__(self):
+        self.tech_nm = 0
+        self.F_um = 0.0
+        self.F2_um2 = 0.0
+        self.total_size_Gb = 0.0
+        self.num_banks = 0
+        self.num_subarrays_per_bank = 0
+        self.rows_in_subarray = 0
+        self.columns_in_subarray = 0
+        self.cell_area_F2 = 0.0
+        self.cell_area_um2 = 0.0
+        self.cacti_derived_cell_um2 = None
+        self.cacti_derived_cell_F2 = None
+        self.subarray_cell_area_um2 = 0.0
+        self.subarray_area_um2 = 0.0
+        self.bank_area_um2 = 0.0
+        self.core_area_um2 = 0.0
+        self.die_area_um2 = 0.0
+        self.mcell_to_die_ratio = 0.0
+        self.core_to_die_ratio = 0.0
+
+    def format_lines(self, title="DRAM Specifications"):
+        """Format DRAM spec as report lines."""
+        lines = []
+        lines.append(f"{title}:")
+        lines.append(f"  Technology Node:           {self.tech_nm:>12} nm")
+        lines.append(f"  Feature Size (F):          {self.F_um:>12.4f} um")
+        lines.append(f"  Capacity:                  {self.total_size_Gb:>12.1f} Gb")
+        lines.append(f"  Memory Cell Area:          {self.cell_area_F2:>12.1f} F^2 ({self.cell_area_um2:.6f} um^2)")
+        lines.append(f"  Rows per Subarray:         {self.rows_in_subarray:>12}")
+        lines.append(f"  Columns per Subarray:      {self.columns_in_subarray:>12}")
+        lines.append(f"  Subarrays per Bank:        {self.num_subarrays_per_bank:>12}")
+        lines.append(f"  Banks per Rank:            {self.num_banks:>12}")
+        if self.cacti_derived_cell_um2 is not None and self.cacti_derived_cell_F2 is not None:
+            lines.append(f"  CACTI-derived 1T1C:        {self.cacti_derived_cell_um2:>12.6f} um^2 ({self.cacti_derived_cell_F2} F^2)")
+        lines.append(f"  Area Hierarchy:")
+        lines.append(f"    Memory Cells (per SA):   {self.subarray_cell_area_um2:>14.2f} um^2")
+        lines.append(f"    Single Subarray:         {self.subarray_area_um2:>14.2f} um^2")
+        lines.append(f"    Single Bank:             {self.bank_area_um2:>14.2f} um^2 ({self.num_subarrays_per_bank} subarrays)")
+        lines.append(f"    Core (all subarrays):    {self.core_area_um2:>14.2f} um^2")
+        lines.append(f"    Die:                     {self.die_area_um2:>14.2f} um^2")
+        lines.append(f"  Key Ratios:")
+        lines.append(f"    MCell/Die:               {self.mcell_to_die_ratio * 100:>12.2f} %")
+        lines.append(f"    Core/Die:                {self.core_to_die_ratio * 100:>12.2f} %")
+        lines.append("")
+        return lines
+
+
+class TransistorModel:
+    """Transistor area model for PIM logic on DRAM."""
+
+    def __init__(self):
+        self.logic_tr_area_um2 = 0.0       # Row/col near-array peripheral
+        self.std_logic_tr_area_um2 = 0.0   # Standard cell
+        self.cell_area_um2 = 0.0           # 1T1C reference for ratio
+        self.logic_tr_1t1c_ratio = 0.0
+        self.std_logic_tr_1t1c_ratio = 0.0
+        self.sa_tr_area_factor = 1.0
+        self.std_tr_area_factor = 4.0
+
+    def format_lines(self):
+        """Format transistor area model as report lines."""
+        eff_sa = self.logic_tr_area_um2 * self.sa_tr_area_factor
+        eff_std = self.std_logic_tr_area_um2 * self.std_tr_area_factor
+        lines = []
+        lines.append("Transistor Area Model:")
+        lines.append(
+            f"  Row/Col Logic Tr:          {self.logic_tr_area_um2:.6f} um^2"
+            f" ({self.logic_tr_1t1c_ratio:.2f}x of 1T1C)"
+            f"  x {self.sa_tr_area_factor:.1f} = {eff_sa:.6f} um^2")
+        lines.append(
+            f"  Std Cell Logic Tr:         {self.std_logic_tr_area_um2:.6f} um^2"
+            f" ({self.std_logic_tr_1t1c_ratio:.2f}x of 1T1C)"
+            f"  x {self.std_tr_area_factor:.1f} = {eff_std:.6f} um^2")
+        lines.append("")
+        return lines
+
+
+class PimComponentResult:
+    """Analysis result for a single PIM component."""
+
+    DISPLAY_TYPE = {
+        'row_specific': 'ROW',
+        'column_specific': 'COL',
+        'subarray_specific': 'SA',
+        'higher_level': 'BANK',
+        'dual_contact_cell': 'DCC',
+    }
+
+    def __init__(self, name, comp_type):
+        self.name = name
+        self.comp_type = comp_type
+        self.display_type = self.DISPLAY_TYPE.get(comp_type, comp_type)
+        self.num_features = 0.0        # Per subarray (amortized for higher_level)
+        self.display_count = 0         # Actual instance count for display
+        self.num_transistors = 0       # Transistors per feature
+        self.total_transistors = 0     # display_count * num_transistors
+        self.area_um2 = 0.0           # Per subarray
+        self.pct_of_subarray = 0.0
+        self.rtl_module = ''
+        self.tr_source_note = ''
+        self.is_dcc = False
+        self.dcc_note = ''
+
+    def format_line(self):
+        """Format one component row for the PIM components table."""
+        if self.is_dcc:
+            if self.dcc_note == '2x cell area':
+                return (f"  {self.name:<20} {self.display_type:<6}"
+                        f" {'(2x cell area)':>22}"
+                        f"  {self.area_um2:>10.2f} um^2"
+                        f" ({self.pct_of_subarray:>5.2f}%)")
+            return (f"  {self.name:<20} {self.display_type:<6}"
+                    f" {'(no area impact)':>22}")
+        return (f"  {self.name:<20} {self.display_type:<6}"
+                f" {self.display_count:>6.0f} x {self.num_transistors:>5}T"
+                f" = {self.total_transistors:>8}T"
+                f"  {self.area_um2:>10.2f} um^2"
+                f" ({self.pct_of_subarray:>5.2f}%)"
+                f" {self.tr_source_note}")
+
+
+class AreaSummary:
+    """Multi-level area overhead summary (subarray / bank / die)."""
+
+    def __init__(self):
+        self.subarray_baseline_um2 = 0.0
+        self.subarray_pim_um2 = 0.0
+        self.bank_baseline_um2 = 0.0
+        self.bank_pim_um2 = 0.0
+        self.die_baseline_um2 = 0.0
+        self.die_pim_um2 = 0.0
+        self.salp = 1
+        self.salp_str = '1'
+        self.num_banks = 0
+
+    def format_lines(self):
+        """Format area summary table with subarray/bank/die levels."""
+        if self.salp_str in ('half', 'full'):
+            salp_display = f"{self.salp} ({self.salp_str})"
+        else:
+            salp_display = str(self.salp)
+        lines = []
+        lines.append(f"Area Summary (SALP = {salp_display}, {self.num_banks} banks):")
+        lines.append(f"  {'Level':<12}"
+                     f" {'Baseline (um^2)':>16}"
+                     f"  {'PIM (um^2)':>14}"
+                     f"  {'Total (um^2)':>16}"
+                     f"  {'Overhead (%)':>12}")
+        for label, baseline, pim in [
+            ('Subarray', self.subarray_baseline_um2, self.subarray_pim_um2),
+            ('Bank', self.bank_baseline_um2, self.bank_pim_um2),
+            ('Die', self.die_baseline_um2, self.die_pim_um2),
+        ]:
+            total = baseline + pim
+            pct = pim / baseline * 100 if baseline > 0 else 0
+            lines.append(f"  {label:<12}"
+                         f" {baseline:>16.2f}"
+                         f"  {pim:>14.2f}"
+                         f"  {total:>16.2f}"
+                         f"  {pct:>12.4f}")
+        lines.append("")
+        return lines
+
+
+# =============================================================================
+# PIM Area Model
+# =============================================================================
+
 class PimAreaModel:
     """PIM Area Model for estimating area overhead."""
 
@@ -55,38 +231,50 @@ class PimAreaModel:
         self.pim_spec_path = ''
         self.yosys_results_path = ''
         self.output_path = ''
-        self.salp = 1  # Will be resolved to numeric value after reading DRAM spec
-        self.salp_str = '1'  # Original string value for display
-        self.sa_tr_area_factor = 1.0   # Area multiplier for row/col transistors
-        self.std_tr_area_factor = 4.0  # Area multiplier for std transistors
+        self.salp = 1
+        self.salp_str = '1'
+        self.sa_tr_area_factor = 1.0
+        self.std_tr_area_factor = 4.0
+        self.mem_cell_ff = 4
 
-        # DRAM parameters (from CACTI JSON)
+        # DRAM parameters (raw from CACTI JSON)
         self.dram = {
-            # Memory cell parameters
             'tech_size_nm': 0,
+            'total_size_Gb': 0.0,
             'dram_cell_area_F2': 0.0,
             'dram_cell_area_um2': 0.0,
-            # DRAM dimensions
             'num_banks': 0,
             'num_subarrays_per_bank': 0,
             'rows_in_subarray': 0,
             'columns_in_subarray': 0,
-            # DRAM area breakdown
-            'cell_area_mm2': 0.0,           # Total 1T1C cell area
-            'core_area_mm2': 0.0,           # Total subarray area
-            'die_area_mm2': 0.0,            # Total chip area
-            # Logic transistor areas
-            'logic_tr_area_um2': 0.0,       # For row/column-specific logic
-            'std_logic_tr_area_um2': 0.0,   # For subarray/higher-level logic
+            'cell_area_mm2': 0.0,
+            'core_area_mm2': 0.0,
+            'die_area_mm2': 0.0,
+            'logic_tr_area_um2': 0.0,
+            'std_logic_tr_area_um2': 0.0,
         }
 
         # PIM architecture
         self.pim_name = ''
-        self.pim_memory_cell_F2 = None  # Override from config, or use CACTI value
+        self.pim_memory_cell_F2 = None
         self.pim_components = []
 
         # Yosys transistor counts cache
         self.yosys_transistor_counts = {}
+
+        # Analysis results (populated by compute steps)
+        self.dram_baseline = None    # DramSpec
+        self.dram_scaled = None      # DramSpec or None
+        self.tr_model = None         # TransistorModel
+        self.pim_results = []        # [PimComponentResult]
+        self.area_summary = None     # AreaSummary
+        self.total_pim_per_subarray_um2 = 0.0
+        self.total_subarray_level_um2 = 0.0
+        self.total_bank_level_um2 = 0.0
+
+    # -----------------------------------------------------------------
+    # Input parsing and data loading
+    # -----------------------------------------------------------------
 
     def parse_args(self, args):
         """Parse command line arguments."""
@@ -104,6 +292,8 @@ class PimAreaModel:
                             help='Area multiplier for row/col transistors within subarray (default: 1.0)')
         parser.add_argument('-std_tr_area_factor', type=float, default=4.0,
                             help='Area multiplier for standard transistors at subarray or higher level (default: 4.0)')
+        parser.add_argument('--mem_cell_ff', type=int, default=4,
+                            help='1T1C memory cell area in F^2; 4 = CACTI default, 6 = commodity DRAM (default: 4)')
         parser.add_argument('-o', '--output', type=str, default='',
                             help='Output file path (default: stdout)')
 
@@ -115,11 +305,10 @@ class PimAreaModel:
         self.salp_str = parsed.salp.lower()
         self.sa_tr_area_factor = parsed.sa_tr_area_factor
         self.std_tr_area_factor = parsed.std_tr_area_factor
+        self.mem_cell_ff = parsed.mem_cell_ff
         self.output_path = parsed.output
 
-        # Auto-detect yosys results path
         if not self.yosys_results_path:
-            # Try to find it relative to dram_spec
             base_dir = os.path.dirname(self.dram_spec_path)
             candidate = os.path.join(base_dir, 'transistor_results.log')
             if os.path.exists(candidate):
@@ -130,32 +319,33 @@ class PimAreaModel:
         if not os.path.exists(self.dram_spec_path):
             raise FileNotFoundError(f"DRAM spec file not found: {self.dram_spec_path}")
 
-        with open(self.dram_spec_path, 'r') as f:
+        with open(self.dram_spec_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
 
         params = data.get('params', {})
         derived = data.get('derived', {})
 
-        # Memory cell parameters
         self.dram['tech_size_nm'] = params.get('tech_size_nm', 22)
         self.dram['dram_cell_area_F2'] = derived.get('dram_cell_area_F2', DEFAULT_CELL_AREA_F2)
         self.dram['dram_cell_area_um2'] = derived.get('dram_cell_area_um2', 0.0)
-        # DRAM dimensions
         self.dram['num_banks'] = params.get('num_banks', 8)
         self.dram['rows_in_subarray'] = params.get('rows_in_subarray', 1024)
         self.dram['columns_in_subarray'] = params.get('page_size_bits', 8192)
-        # DRAM area breakdown
         self.dram['cell_area_mm2'] = params.get('dram_cell_area_mm2', 0.0)
         self.dram['core_area_mm2'] = params.get('dram_core_area_mm2', 0.0)
         self.dram['die_area_mm2'] = params.get('dram_area_per_die_mm2', 0.0)
-        # Logic transistor areas
         self.dram['logic_tr_area_um2'] = derived.get('logic_tr_area_um2', 0.0)
         self.dram['std_logic_tr_area_um2'] = derived.get('std_logic_tr_area_um2', 0.0)
 
-        # Calculate subarrays per bank from total size and bank count
         total_size_Gb = params.get('total_memory_size_Gb', 8.0)
+        self.dram['total_size_Gb'] = total_size_Gb
         total_bits = total_size_Gb * 1024 * 1024 * 1024
         bits_per_subarray = self.dram['rows_in_subarray'] * self.dram['columns_in_subarray']
+        if self.dram['num_banks'] <= 0 or bits_per_subarray <= 0:
+            raise ValueError(
+                f"Invalid DRAM spec: num_banks={self.dram['num_banks']},"
+                f" rows={self.dram['rows_in_subarray']},"
+                f" columns={self.dram['columns_in_subarray']}")
         bits_per_bank = total_bits / self.dram['num_banks']
         self.dram['num_subarrays_per_bank'] = int(bits_per_bank / bits_per_subarray)
 
@@ -164,10 +354,9 @@ class PimAreaModel:
         if not self.yosys_results_path or not os.path.exists(self.yosys_results_path):
             return
 
-        with open(self.yosys_results_path, 'r') as f:
+        with open(self.yosys_results_path, 'r', encoding='utf-8') as f:
             content = f.read()
 
-        # Parse format: "=== module_name ===" followed by "TOTAL : N transistors"
         pattern = r'=== (\w+) ===.*?TOTAL\s+:\s+(\d+) transistors'
         matches = re.findall(pattern, content, re.DOTALL)
 
@@ -197,7 +386,6 @@ class PimAreaModel:
                     'num_transistors': 0,
                 }
 
-                # Get transistor count - either explicit or from RTL module
                 if config.has_option(section, 'rtl_module'):
                     rtl_module = config.get(section, 'rtl_module')
                     if rtl_module in self.yosys_transistor_counts:
@@ -209,14 +397,12 @@ class PimAreaModel:
                 elif config.has_option(section, 'num_transistors_per_feature'):
                     component['num_transistors'] = config.getint(section, 'num_transistors_per_feature')
 
-                # Get scaling factors based on component type
                 if comp_type == 'column_specific':
                     component['num_columns_per_feature'] = config.getfloat(
                         section, 'num_columns_per_feature', fallback=1.0)
                 elif comp_type == 'row_specific':
                     component['num_rows_per_feature'] = config.getfloat(
                         section, 'num_rows_per_feature', fallback=1.0)
-                    # Optional: explicit feature count overrides row-based calculation
                     if config.has_option(section, 'num_features_per_subarray'):
                         component['num_features_per_subarray'] = config.getint(
                             section, 'num_features_per_subarray')
@@ -229,17 +415,17 @@ class PimAreaModel:
                     component['num_features_per_rank'] = config.getint(
                         section, 'num_features_per_rank', fallback=0)
                 elif comp_type == 'dual_contact_cell':
-                    # DCC doubles the memory cell area for affected rows
                     component['dcc_doubles_mem_cell_area'] = config.getboolean(
                         section, 'dcc_doubles_mem_cell_area', fallback=False)
 
                 self.pim_components.append(component)
 
-    def analyze(self):
-        """Analyze PIM area overhead and return formatted results."""
-        lines = []
+    # -----------------------------------------------------------------
+    # Computation steps
+    # -----------------------------------------------------------------
 
-        # Resolve and validate SALP
+    def resolve_salp(self):
+        """Resolve SALP string to numeric value and validate."""
         num_subarrays = self.dram['num_subarrays_per_bank']
         if self.salp_str == 'full':
             self.salp = num_subarrays
@@ -254,137 +440,184 @@ class PimAreaModel:
         if self.salp < 1 or self.salp > num_subarrays:
             raise ValueError(f"SALP must be between 1 and {num_subarrays}")
         if self.salp > num_subarrays // 2 and self.salp_str not in ('half', 'full'):
-            print(f"Warning: High SALP ({self.salp}) may not be feasible for open-bitline DRAM", file=sys.stderr)
+            print(f"Warning: High SALP ({self.salp}) may not be feasible for open-bitline DRAM",
+                  file=sys.stderr)
 
-        # Technology parameters
-        tech_nm = self.dram['tech_size_nm']
-        F_um = tech_nm / 1000.0  # Feature size in um
-        F2_um2 = F_um * F_um     # F^2 in um^2
-
-        # Memory cell area
-        cell_F2 = self.pim_memory_cell_F2 if self.pim_memory_cell_F2 else self.dram['dram_cell_area_F2']
-        cell_area_um2 = cell_F2 * F2_um2
-        dram_cell_area_um2 = self.dram['dram_cell_area_um2'] if self.dram['dram_cell_area_um2'] > 0 else cell_area_um2
-
-        # Logic transistor areas (from CACTI or computed from ratios)
-        # - logic_tr_area: for row/column-specific logic (near memory array)
-        # - std_logic_tr_area: for subarray/higher-level logic (standard cells)
-        logic_tr_area_um2 = self.dram['logic_tr_area_um2']
-        std_logic_tr_area_um2 = self.dram['std_logic_tr_area_um2']
-        if logic_tr_area_um2 <= 0:
-            logic_tr_area_um2 = dram_cell_area_um2 * DEFAULT_LOGIC_TR_1T1C_RATIO
-        if std_logic_tr_area_um2 <= 0:
-            std_logic_tr_area_um2 = dram_cell_area_um2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
-
-        # DRAM dimensions
-        rows = self.dram['rows_in_subarray']
-        cols = self.dram['columns_in_subarray']
+    def cacti_derived_cell_area_F2(self):
+        """Compute 1T1C cell area from CACTI: (subarray cell area) / (subarray bits).
+        Returns (area_um2, snapped_F2). F^2 snapped to even: [4,6)->4, [6,8)->6, etc.
+        Uses raw CACTI values before any mem_cell_ff scaling.
+        """
+        cell_mm2 = self.dram.get('cell_area_mm2', 0.0)
+        num_banks = self.dram.get('num_banks', 1)
+        num_subarrays = self.dram.get('num_subarrays_per_bank', 1)
+        rows = self.dram.get('rows_in_subarray', 0)
+        cols = self.dram.get('columns_in_subarray', 0)
+        if not (cell_mm2 > 0 and num_banks > 0 and num_subarrays > 0 and rows > 0 and cols > 0):
+            return None, None
         bits_per_subarray = rows * cols
-        num_banks = self.dram['num_banks']
+        subarray_cell_um2 = (cell_mm2 * 1e6) / (num_banks * num_subarrays)
+        area_per_cell_um2 = subarray_cell_um2 / bits_per_subarray
+        tech_nm = self.dram['tech_size_nm']
+        F_um = tech_nm / 1000.0
+        F2_um2 = F_um * F_um
+        raw_F2 = area_per_cell_um2 / F2_um2 if F2_um2 > 0 else None
+        if raw_F2 is None or raw_F2 <= 0:
+            return area_per_cell_um2, None
+        snapped_F2 = max(2, 2 * int(raw_F2 // 2))
+        return area_per_cell_um2, snapped_F2
 
-        # Use CACTI areas directly if available
+    def build_dram_spec(self):
+        """Build a DramSpec from the current self.dram dict state."""
+        spec = DramSpec()
+        tech_nm = self.dram['tech_size_nm']
+        spec.tech_nm = tech_nm
+        spec.F_um = tech_nm / 1000.0
+        spec.F2_um2 = spec.F_um * spec.F_um
+        spec.total_size_Gb = self.dram.get('total_size_Gb', 0.0)
+        spec.num_banks = self.dram['num_banks']
+        spec.num_subarrays_per_bank = self.dram['num_subarrays_per_bank']
+        spec.rows_in_subarray = self.dram['rows_in_subarray']
+        spec.columns_in_subarray = self.dram['columns_in_subarray']
+
+        spec.cell_area_F2 = (self.pim_memory_cell_F2
+                             if self.pim_memory_cell_F2 is not None
+                             else self.dram['dram_cell_area_F2'])
+        cell_area_um2_nominal = spec.cell_area_F2 * spec.F2_um2
+        spec.cell_area_um2 = (self.dram['dram_cell_area_um2']
+                              if self.dram['dram_cell_area_um2'] > 0
+                              else cell_area_um2_nominal)
+
+        bits_per_subarray = spec.rows_in_subarray * spec.columns_in_subarray
+        num_banks = spec.num_banks
+        num_subarrays = spec.num_subarrays_per_bank
+
         core_area_mm2 = self.dram.get('core_area_mm2', 0.0)
         die_area_mm2 = self.dram.get('die_area_mm2', 0.0)
         cell_area_mm2 = self.dram.get('cell_area_mm2', 0.0)
 
         if core_area_mm2 > 0 and die_area_mm2 > 0:
-            # Use CACTI's reported areas
-            core_area_um2 = core_area_mm2 * 1e6
-            chip_area_um2 = die_area_mm2 * 1e6
-            core_to_die_ratio = core_area_mm2 / die_area_mm2
-            # Derive subarray/bank from core area
-            bank_area_um2 = core_area_um2 / num_banks
-            subarray_area_um2 = bank_area_um2 / num_subarrays
-            subarray_cell_area_um2 = (cell_area_mm2 * 1e6) / (num_banks * num_subarrays) if cell_area_mm2 > 0 else bits_per_subarray * cell_area_um2
-        else:
-            # Fallback: compute from cell area and ratios
-            if cell_area_mm2 > 0 and die_area_mm2 > 0:
-                mcell_to_die_ratio = cell_area_mm2 / die_area_mm2
+            spec.core_area_um2 = core_area_mm2 * 1e6
+            spec.die_area_um2 = die_area_mm2 * 1e6
+            spec.core_to_die_ratio = core_area_mm2 / die_area_mm2
+            spec.bank_area_um2 = spec.core_area_um2 / num_banks
+            spec.subarray_area_um2 = spec.bank_area_um2 / num_subarrays
+            if cell_area_mm2 > 0:
+                spec.subarray_cell_area_um2 = (cell_area_mm2 * 1e6) / (num_banks * num_subarrays)
             else:
-                mcell_to_die_ratio = DEFAULT_MCELL_TO_DIE_RATIO
-            core_to_die_ratio = DEFAULT_CORE_TO_DIE_RATIO
-            # mcell_to_core = (cell/die) / (core/die) = cell/core
-            mcell_to_core_ratio = mcell_to_die_ratio / core_to_die_ratio
-            subarray_cell_area_um2 = bits_per_subarray * cell_area_um2
-            subarray_area_um2 = subarray_cell_area_um2 / mcell_to_core_ratio
-            bank_area_um2 = subarray_area_um2 * num_subarrays
-            core_area_um2 = bank_area_um2 * num_banks
-            chip_area_um2 = core_area_um2 / core_to_die_ratio
-
-        lines.append("=" * 60)
-        lines.append(f" PIM Area Analysis: {self.pim_name}")
-        lines.append("=" * 60)
-        lines.append("")
-
-        lines.append("Input Parameters:")
-        lines.append(f"  DRAM Spec:                 {os.path.basename(self.dram_spec_path)}")
-        lines.append(f"  PIM Spec:                  {os.path.basename(self.pim_spec_path)}")
-        if self.salp_str in ('half', 'full'):
-            lines.append(f"  SALP:                      {self.salp} ({self.salp_str})")
+                spec.subarray_cell_area_um2 = bits_per_subarray * cell_area_um2_nominal
         else:
-            lines.append(f"  SALP:                      {self.salp}")
-        if self.sa_tr_area_factor != 1.0 or self.std_tr_area_factor != 4.0:
-            lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
-            lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
-        lines.append("")
+            if cell_area_mm2 > 0 and die_area_mm2 > 0:
+                mcell_to_die = cell_area_mm2 / die_area_mm2
+            else:
+                mcell_to_die = DEFAULT_MCELL_TO_DIE_RATIO
+            spec.core_to_die_ratio = DEFAULT_CORE_TO_DIE_RATIO
+            mcell_to_core = mcell_to_die / spec.core_to_die_ratio
+            spec.subarray_cell_area_um2 = bits_per_subarray * cell_area_um2_nominal
+            spec.subarray_area_um2 = spec.subarray_cell_area_um2 / mcell_to_core
+            spec.bank_area_um2 = spec.subarray_area_um2 * num_subarrays
+            spec.core_area_um2 = spec.bank_area_um2 * num_banks
+            spec.die_area_um2 = spec.core_area_um2 / spec.core_to_die_ratio
 
-        # Compute key ratios
-        mcell_to_die_ratio = cell_area_mm2 / die_area_mm2 if die_area_mm2 > 0 else 0
-        logic_tr_1t1c_ratio = logic_tr_area_um2 / dram_cell_area_um2 if dram_cell_area_um2 > 0 else 0
-        std_logic_tr_1t1c_ratio = std_logic_tr_area_um2 / dram_cell_area_um2 if dram_cell_area_um2 > 0 else 0
+        spec.mcell_to_die_ratio = cell_area_mm2 / die_area_mm2 if die_area_mm2 > 0 else 0
 
-        lines.append("DRAM Specifications (from CACTI):")
-        lines.append(f"  Technology Node:           {tech_nm:>12} nm")
-        lines.append(f"  Feature Size (F):          {F_um:>12.4f} um")
-        lines.append(f"  Memory Cell Area:          {cell_F2:>12.1f} F^2 ({dram_cell_area_um2:.6f} um^2)")
-        lines.append(f"  Rows per Subarray:         {rows:>12}")
-        lines.append(f"  Columns per Subarray:      {cols:>12}")
-        lines.append(f"  Subarrays per Bank:        {num_subarrays:>12}")
-        lines.append(f"  Banks per Rank:            {num_banks:>12}")
-        lines.append("")
+        return spec
 
-        lines.append("Key Area Ratios:")
-        lines.append(f"  MCell/Die Ratio:           {mcell_to_die_ratio * 100:>12.2f} %")
-        lines.append(f"  Core/Die Ratio:            {core_to_die_ratio * 100:>12.2f} %")
-        lines.append(f"  Logic Tr (row/col) / 1T1C: {logic_tr_1t1c_ratio:>12.2f} x ({logic_tr_area_um2:.6f} um^2)")
-        lines.append(f"  Logic Tr (std cell) / 1T1C:{std_logic_tr_1t1c_ratio:>12.2f} x ({std_logic_tr_area_um2:.6f} um^2)")
-        lines.append("")
+    def compute_dram_spec(self):
+        """Create baseline DramSpec from raw CACTI data (before any scaling)."""
+        cacti_um2, cacti_F2 = self.cacti_derived_cell_area_F2()
+        self.dram_baseline = self.build_dram_spec()
+        self.dram_baseline.cacti_derived_cell_um2 = cacti_um2
+        self.dram_baseline.cacti_derived_cell_F2 = cacti_F2
 
-        lines.append("Baseline DRAM Area:")
-        lines.append(f"  Memory Cells (per subarray): {subarray_cell_area_um2:>14.2f} um^2")
-        lines.append(f"  Single Subarray:             {subarray_area_um2:>14.2f} um^2")
-        lines.append(f"  Single Bank:                 {bank_area_um2:>14.2f} um^2 ({num_subarrays} subarrays)")
-        lines.append(f"  Core (all subarrays):        {core_area_um2:>14.2f} um^2")
-        lines.append(f"  Chip (die):                  {chip_area_um2:>14.2f} um^2")
-        lines.append("")
+    def apply_mem_cell_scaling(self):
+        """If mem_cell_ff != 4, scale memory cell areas and create scaled DramSpec."""
+        if self.mem_cell_ff == 4:
+            self.dram_scaled = None
+            return
 
-        # Analyze PIM components
-        lines.append("PIM Components:")
-        total_pim_area_per_subarray_um2 = 0.0
+        scale = self.mem_cell_ff / 4.0
+        orig_cell_mm2 = self.dram['cell_area_mm2']
+        self.dram['cell_area_mm2'] = orig_cell_mm2 * scale
+        if self.dram['dram_cell_area_um2'] > 0:
+            self.dram['dram_cell_area_um2'] *= scale
+        if self.dram['dram_cell_area_F2'] > 0:
+            self.dram['dram_cell_area_F2'] *= scale
+        delta_mm2 = orig_cell_mm2 * (scale - 1.0)
+        if self.dram['core_area_mm2'] > 0:
+            self.dram['core_area_mm2'] += delta_mm2
+        if self.dram['die_area_mm2'] > 0:
+            self.dram['die_area_mm2'] += delta_mm2
+
+        self.dram_scaled = self.build_dram_spec()
+
+    def compute_transistor_model(self):
+        """Create TransistorModel from the active DramSpec."""
+        spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
+
+        model = TransistorModel()
+        model.cell_area_um2 = spec.cell_area_um2
+        model.logic_tr_area_um2 = self.dram['logic_tr_area_um2']
+        model.std_logic_tr_area_um2 = self.dram['std_logic_tr_area_um2']
+        if model.logic_tr_area_um2 <= 0:
+            model.logic_tr_area_um2 = spec.cell_area_um2 * DEFAULT_LOGIC_TR_1T1C_RATIO
+        if model.std_logic_tr_area_um2 <= 0:
+            model.std_logic_tr_area_um2 = spec.cell_area_um2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
+
+        model.logic_tr_1t1c_ratio = (model.logic_tr_area_um2 / spec.cell_area_um2
+                                     if spec.cell_area_um2 > 0 else 0)
+        model.std_logic_tr_1t1c_ratio = (model.std_logic_tr_area_um2 / spec.cell_area_um2
+                                         if spec.cell_area_um2 > 0 else 0)
+        model.sa_tr_area_factor = self.sa_tr_area_factor
+        model.std_tr_area_factor = self.std_tr_area_factor
+
+        self.tr_model = model
+
+    def analyze_pim_components(self):
+        """Analyze each PIM component and create PimComponentResult list."""
+        spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
+        tr = self.tr_model
+
+        rows = spec.rows_in_subarray
+        cols = spec.columns_in_subarray
+        num_subarrays = spec.num_subarrays_per_bank
+        num_banks = spec.num_banks
+        subarray_area = spec.subarray_area_um2
+        subarray_cell_area = spec.subarray_cell_area_um2
+
+        self.pim_results = []
+        self.total_pim_per_subarray_um2 = 0.0
+        self.total_subarray_level_um2 = 0.0
+        self.total_bank_level_um2 = 0.0
 
         for comp in self.pim_components:
             name = comp['name']
             comp_type = comp['type']
             num_tr = comp['num_transistors']
 
-            # Calculate number of features and area based on component type
+            result = PimComponentResult(name, comp_type)
+            result.num_transistors = num_tr
+            result.rtl_module = comp.get('rtl_module', '')
+
+            # --- Dual-contact cell: special handling ---
             if comp_type == 'dual_contact_cell':
-                # DCC doubles the memory cell area for entire subarray
+                result.is_dcc = True
                 if comp.get('dcc_doubles_mem_cell_area', False):
-                    comp_area_um2 = subarray_cell_area_um2  # doubles cell area
-                    pct = comp_area_um2 / subarray_area_um2 * 100 if subarray_area_um2 > 0 else 0
-                    lines.append(f"  {name:<20} {comp_type:<18} {'(2x cell area)':>17} = {comp_area_um2:>10.2f} um^2 ({pct:>5.2f}%)")
-                    total_pim_area_per_subarray_um2 += comp_area_um2
+                    result.area_um2 = subarray_cell_area
+                    result.pct_of_subarray = (result.area_um2 / subarray_area * 100
+                                              if subarray_area > 0 else 0)
+                    result.dcc_note = '2x cell area'
+                    self.total_pim_per_subarray_um2 += result.area_um2
                 else:
-                    lines.append(f"  {name:<20} {comp_type:<18} {'(no area impact)':>17}")
+                    result.dcc_note = 'no area impact'
+                self.pim_results.append(result)
                 continue
 
-            # Calculate number of features
+            # --- Number of features per subarray ---
             if comp_type == 'column_specific':
                 cols_per_feature = comp.get('num_columns_per_feature', 1.0)
                 num_features = cols / cols_per_feature
             elif comp_type == 'row_specific':
-                # Use explicit count if specified, otherwise calculate from rows
                 if 'num_features_per_subarray' in comp:
                     num_features = comp['num_features_per_subarray']
                 else:
@@ -393,65 +626,144 @@ class PimAreaModel:
             elif comp_type == 'subarray_specific':
                 num_features = comp.get('num_features_per_subarray', 1)
             elif comp_type == 'higher_level':
-                # Distribute to subarrays
                 per_bank = comp.get('num_features_per_bank', 0)
                 per_rank = comp.get('num_features_per_rank', 0)
                 if per_bank > 0:
                     num_features = per_bank / num_subarrays
                 elif per_rank > 0:
                     num_features = per_rank / (num_subarrays * num_banks)
+                    result.display_type = 'die'
                 else:
                     num_features = 0
             else:
                 num_features = 0
 
-            # Calculate area using appropriate transistor area
-            # - row/column-specific: use logic_tr_area (near memory array)
-            # - subarray/higher-level: use std_logic_tr_area (standard cells)
-            if comp_type in ('row_specific', 'column_specific'):
-                tr_area = logic_tr_area_um2 * self.sa_tr_area_factor
+            result.num_features = num_features
+
+            # Display count: actual instances (per-bank or per-rank for higher_level)
+            if comp_type == 'higher_level':
+                result.display_count = (comp.get('num_features_per_bank', 0)
+                                        or comp.get('num_features_per_rank', 0))
             else:
-                tr_area = std_logic_tr_area_um2 * self.std_tr_area_factor
+                result.display_count = num_features
 
-            comp_area_um2 = num_features * num_tr * tr_area
-            total_pim_area_per_subarray_um2 += comp_area_um2
+            # Transistor area depends on component placement
+            if comp_type in ('row_specific', 'column_specific'):
+                tr_area = tr.logic_tr_area_um2 * tr.sa_tr_area_factor
+            else:
+                tr_area = tr.std_logic_tr_area_um2 * tr.std_tr_area_factor
 
-            # Format output
-            tr_source = ""
-            if 'rtl_module' in comp:
-                rtl_name = comp['rtl_module']
+            result.area_um2 = num_features * num_tr * tr_area
+            result.total_transistors = int(result.display_count * num_tr)
+            result.pct_of_subarray = (result.area_um2 / subarray_area * 100
+                                      if subarray_area > 0 else 0)
+
+            # Source annotation
+            if result.rtl_module:
                 if comp_type == 'column_specific' and comp.get('num_columns_per_feature', 1.0) > 1:
-                    tr_source = f"({rtl_name} per {int(comp['num_columns_per_feature'])} columns)"
+                    result.tr_source_note = f"({result.rtl_module} per {int(comp['num_columns_per_feature'])} columns)"
                 elif comp_type == 'row_specific' and comp.get('num_rows_per_feature', 1.0) > 1:
-                    tr_source = f"({rtl_name} per {int(comp['num_rows_per_feature'])} rows)"
+                    result.tr_source_note = f"({result.rtl_module} per {int(comp['num_rows_per_feature'])} rows)"
                 else:
-                    tr_source = f"({rtl_name})"
-            pct = comp_area_um2 / subarray_area_um2 * 100 if subarray_area_um2 > 0 else 0
-            lines.append(f"  {name:<20} {comp_type:<18} {num_features:>8.0f} x {num_tr:>4}T = {comp_area_um2:>10.2f} um^2 ({pct:>5.2f}%) {tr_source}")
+                    result.tr_source_note = f"({result.rtl_module})"
 
+            # Accumulate area totals
+            self.total_pim_per_subarray_um2 += result.area_um2
+
+            if comp_type == 'higher_level':
+                per_bank = comp.get('num_features_per_bank', 0)
+                per_rank = comp.get('num_features_per_rank', 0)
+                if per_bank > 0:
+                    self.total_bank_level_um2 += per_bank * num_tr * tr_area
+                elif per_rank > 0:
+                    self.total_bank_level_um2 += per_rank * num_tr * tr_area / num_banks
+            else:
+                self.total_subarray_level_um2 += result.area_um2
+
+            self.pim_results.append(result)
+
+    def compute_area_summary(self):
+        """Compute area summary at subarray / bank / die levels."""
+        spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
+
+        summary = AreaSummary()
+        summary.salp = self.salp
+        summary.salp_str = self.salp_str
+        summary.num_banks = spec.num_banks
+
+        summary.subarray_baseline_um2 = spec.subarray_area_um2
+        summary.subarray_pim_um2 = self.total_pim_per_subarray_um2
+
+        summary.bank_baseline_um2 = spec.bank_area_um2
+        summary.bank_pim_um2 = (self.total_subarray_level_um2 * self.salp
+                                + self.total_bank_level_um2)
+
+        summary.die_baseline_um2 = spec.die_area_um2
+        summary.die_pim_um2 = summary.bank_pim_um2 * spec.num_banks
+
+        self.area_summary = summary
+
+    # -----------------------------------------------------------------
+    # Report formatting
+    # -----------------------------------------------------------------
+
+    def format_input_params(self):
+        """Format input parameters section."""
+        lines = []
+        lines.append("Input Parameters:")
+        lines.append(f"  DRAM Spec:                 {os.path.basename(self.dram_spec_path)}")
+        lines.append(f"  PIM Spec:                  {os.path.basename(self.pim_spec_path)}")
+        if self.salp_str in ('half', 'full'):
+            lines.append(f"  SALP:                      {self.salp} ({self.salp_str})")
+        else:
+            lines.append(f"  SALP:                      {self.salp}")
+        lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
+        lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
+        lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
         lines.append("")
+        return lines
 
-        # Calculate PIM overhead
-        # Subarray overhead: for one PIM-enabled subarray (amortized for bank/higher-level)
-        pim_subarray_area_um2 = subarray_area_um2 + total_pim_area_per_subarray_um2
-        subarray_overhead_pct = total_pim_area_per_subarray_um2 / subarray_area_um2 * 100 if subarray_area_um2 > 0 else 0
+    # -----------------------------------------------------------------
+    # Analysis pipeline
+    # -----------------------------------------------------------------
 
-        # Chip overhead: considers SALP (not all subarrays have PIM)
-        num_pim_subarrays_per_bank = self.salp
-        total_pim_area_chip_um2 = total_pim_area_per_subarray_um2 * num_pim_subarrays_per_bank * num_banks
-        chip_overhead_pct = total_pim_area_chip_um2 / chip_area_um2 * 100 if chip_area_um2 > 0 else 0
+    def analyze(self):
+        """Run the full analysis pipeline and return formatted report."""
+        # Step 1: Resolve parameters
+        self.resolve_salp()
 
-        lines.append("PIM Area Summary:")
-        lines.append(f"  PIM Area per Subarray:     {total_pim_area_per_subarray_um2:>12.2f} um^2 (amortized)")
-        lines.append(f"  PIM Subarray Size:         {pim_subarray_area_um2:>12.2f} um^2 (1 subarray w/ PIM)")
-        lines.append(f"  PIM Subarrays per Bank:    {num_pim_subarrays_per_bank:>12} (SALP)")
-        lines.append(f"  Total PIM Area per Chip:   {total_pim_area_chip_um2:>12.2f} um^2")
+        # Step 2: Build DRAM baseline spec from CACTI
+        self.compute_dram_spec()
+
+        # Step 3: Scale memory cells if mem_cell_ff != 4
+        self.apply_mem_cell_scaling()
+
+        # Step 4: Compute transistor area model
+        self.compute_transistor_model()
+
+        # Step 5: Analyze PIM components
+        self.analyze_pim_components()
+
+        # Step 6: Compute area summary at all levels
+        self.compute_area_summary()
+
+        # Format report
+        lines = []
+        lines.append("=" * 60)
+        lines.append(f" PIM Area Analysis: {self.pim_name}")
+        lines.append("=" * 60)
         lines.append("")
-
-        lines.append("Area Overhead:")
-        lines.append(f"  Subarray Overhead:         {subarray_overhead_pct:>12.4f} % (per PIM subarray)")
-        salp_display = f"{num_pim_subarrays_per_bank} ({self.salp_str})" if self.salp_str in ('half', 'full') else str(num_pim_subarrays_per_bank)
-        lines.append(f"  Chip Overhead:             {chip_overhead_pct:>12.4f} % (with SALP={salp_display})")
+        lines += self.format_input_params()
+        lines += self.dram_baseline.format_lines("DRAM Baseline (from CACTI)")
+        if self.dram_scaled:
+            lines += self.dram_scaled.format_lines(
+                f"Scaled DRAM (mem_cell = {self.mem_cell_ff} F^2)")
+        lines += self.tr_model.format_lines()
+        lines.append("PIM Components:")
+        for comp in self.pim_results:
+            lines.append(comp.format_line())
+        lines.append("")
+        lines += self.area_summary.format_lines()
 
         return '\n'.join(lines)
 
@@ -464,7 +776,7 @@ class PimAreaModel:
         result = self.analyze()
 
         if self.output_path:
-            with open(self.output_path, 'w') as f:
+            with open(self.output_path, 'w', encoding='utf-8') as f:
                 f.write(result)
             print(f"Written: {self.output_path}")
         else:
@@ -478,4 +790,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

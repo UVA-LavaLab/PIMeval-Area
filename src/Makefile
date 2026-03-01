@@ -71,6 +71,7 @@ help:
 	@echo "  PIM_SALP=<half|full|N>      - Subarray-level parallelism (default: half)"
 	@echo "  PIM_SA_TR_AREA_FACTOR=<f>   - Area multiplier for row/col transistors (default: 1.0)"
 	@echo "  PIM_STD_TR_AREA_FACTOR=<f>  - Area multiplier for standard cell transistors (default: 4.0)"
+	@echo "  MEM_CELL_FF=<4|6>           - 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: 4)"
 	@echo ""
 	@echo "  Example: make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0"
 	@echo ""
@@ -143,7 +144,8 @@ analyze-pim: analyze-cacti analyze-yosys
 			-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
 			-salp $$salp \
 			-sa_tr_area_factor $(PIM_SA_TR_AREA_FACTOR) \
-			-std_tr_area_factor $(PIM_STD_TR_AREA_FACTOR) >> $(PIM_AREA_RESULTS); \
+			-std_tr_area_factor $(PIM_STD_TR_AREA_FACTOR) \
+			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS); \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
 	@echo ""
@@ -166,7 +168,8 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		-yosys_results $(ANALYSIS_OUT_DIR)/transistor_results.log \
 		-salp $(SALP) \
 		-sa_tr_area_factor $(SA_TR_FACTOR) \
-		-std_tr_area_factor $(STD_TR_FACTOR)
+		-std_tr_area_factor $(STD_TR_FACTOR) \
+		--mem_cell_ff $(MEM_CELL_FF)
 
 # =============================================================================
 # Clean

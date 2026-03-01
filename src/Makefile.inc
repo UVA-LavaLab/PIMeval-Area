@@ -38,6 +38,9 @@ PIM_SA_TR_AREA_FACTOR ?= 1.0
 # Area multiplier for standard transistors at subarray or higher level
 # Usage: make analyze-pim PIM_STD_TR_AREA_FACTOR=2.0
 PIM_STD_TR_AREA_FACTOR ?= 4.0
+# 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM)
+# Usage: make analyze-pim MEM_CELL_FF=6
+MEM_CELL_FF ?= 6
 
 # =============================================================================
 # PIM Area Analysis Configurations
