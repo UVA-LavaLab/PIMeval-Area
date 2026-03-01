@@ -102,31 +102,30 @@ class DramSpec:
 
 
 class TransistorModel:
-    """Transistor area model for PIM logic on DRAM."""
+    """Transistor area model for PIM logic on DRAM, in F^2 units."""
 
     def __init__(self):
-        self.logic_tr_area_um2 = 0.0       # Row/col near-array peripheral
-        self.std_logic_tr_area_um2 = 0.0   # Standard cell
-        self.cell_area_um2 = 0.0           # 1T1C reference for ratio
-        self.logic_tr_1t1c_ratio = 0.0
-        self.std_logic_tr_1t1c_ratio = 0.0
+        self.logic_tr_F2 = 0.0         # Row/col near-array peripheral, in F^2
+        self.std_logic_tr_F2 = 0.0     # Standard cell, in F^2
+        self.F2_um2 = 0.0              # F^2 to um^2 conversion factor
+        self.cell_area_F2 = 0.0        # 1T1C cell area in F^2
         self.sa_tr_area_factor = 1.0
         self.std_tr_area_factor = 4.0
 
     def format_lines(self):
         """Format transistor area model as report lines."""
-        eff_sa = self.logic_tr_area_um2 * self.sa_tr_area_factor
-        eff_std = self.std_logic_tr_area_um2 * self.std_tr_area_factor
+        sa_um2 = self.logic_tr_F2 * self.F2_um2
+        std_um2 = self.std_logic_tr_F2 * self.F2_um2
+        sa_equiv = self.logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        std_equiv = self.std_logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
         lines = []
         lines.append("Transistor Area Model:")
-        lines.append(
-            f"  Row/Col Logic Tr:          {self.logic_tr_area_um2:.6f} um^2"
-            f" ({self.logic_tr_1t1c_ratio:.2f}x of 1T1C)"
-            f"  x {self.sa_tr_area_factor:.1f} = {eff_sa:.6f} um^2")
-        lines.append(
-            f"  Std Cell Logic Tr:         {self.std_logic_tr_area_um2:.6f} um^2"
-            f" ({self.std_logic_tr_1t1c_ratio:.2f}x of 1T1C)"
-            f"  x {self.std_tr_area_factor:.1f} = {eff_std:.6f} um^2")
+        lines.append(f"  Row/Col Logic Tr:          {self.logic_tr_F2:>10.2f} F^2  ({sa_um2:.6f} um^2)")
+        lines.append(f"  Std Cell Logic Tr:         {self.std_logic_tr_F2:>10.2f} F^2  ({std_um2:.6f} um^2)")
+        lines.append(f"  Row/Col Scale Factor:      {self.sa_tr_area_factor:>10.1f}")
+        lines.append(f"  Std Cell Scale Factor:     {self.std_tr_area_factor:>10.1f}")
+        lines.append(f"  Row/Col Equiv. 1T1C:       {sa_equiv:>10.2f}")
+        lines.append(f"  Std Cell Equiv. 1T1C:      {std_equiv:>10.2f}")
         lines.append("")
         return lines
 
@@ -252,6 +251,8 @@ class PimAreaModel:
             'die_area_mm2': 0.0,
             'logic_tr_area_um2': 0.0,
             'std_logic_tr_area_um2': 0.0,
+            'logic_tr_F2': 0.0,
+            'std_logic_tr_F2': 0.0,
         }
 
         # PIM architecture
@@ -336,6 +337,8 @@ class PimAreaModel:
         self.dram['die_area_mm2'] = params.get('dram_area_per_die_mm2', 0.0)
         self.dram['logic_tr_area_um2'] = derived.get('logic_tr_area_um2', 0.0)
         self.dram['std_logic_tr_area_um2'] = derived.get('std_logic_tr_area_um2', 0.0)
+        self.dram['logic_tr_F2'] = derived.get('logic_tr_F2', 0.0)
+        self.dram['std_logic_tr_F2'] = derived.get('std_logic_tr_F2', 0.0)
 
         total_size_Gb = params.get('total_memory_size_Gb', 8.0)
         self.dram['total_size_Gb'] = total_size_Gb
@@ -556,18 +559,23 @@ class PimAreaModel:
         spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
 
         model = TransistorModel()
-        model.cell_area_um2 = spec.cell_area_um2
-        model.logic_tr_area_um2 = self.dram['logic_tr_area_um2']
-        model.std_logic_tr_area_um2 = self.dram['std_logic_tr_area_um2']
-        if model.logic_tr_area_um2 <= 0:
-            model.logic_tr_area_um2 = spec.cell_area_um2 * DEFAULT_LOGIC_TR_1T1C_RATIO
-        if model.std_logic_tr_area_um2 <= 0:
-            model.std_logic_tr_area_um2 = spec.cell_area_um2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
+        model.F2_um2 = spec.F2_um2
+        model.cell_area_F2 = spec.cell_area_F2
 
-        model.logic_tr_1t1c_ratio = (model.logic_tr_area_um2 / spec.cell_area_um2
-                                     if spec.cell_area_um2 > 0 else 0)
-        model.std_logic_tr_1t1c_ratio = (model.std_logic_tr_area_um2 / spec.cell_area_um2
-                                         if spec.cell_area_um2 > 0 else 0)
+        logic_tr_F2 = self.dram.get('logic_tr_F2', 0.0)
+        if logic_tr_F2 <= 0 and self.dram['logic_tr_area_um2'] > 0 and spec.F2_um2 > 0:
+            logic_tr_F2 = self.dram['logic_tr_area_um2'] / spec.F2_um2
+        if logic_tr_F2 <= 0:
+            logic_tr_F2 = spec.cell_area_F2 * DEFAULT_LOGIC_TR_1T1C_RATIO
+        model.logic_tr_F2 = logic_tr_F2
+
+        std_logic_tr_F2 = self.dram.get('std_logic_tr_F2', 0.0)
+        if std_logic_tr_F2 <= 0 and self.dram['std_logic_tr_area_um2'] > 0 and spec.F2_um2 > 0:
+            std_logic_tr_F2 = self.dram['std_logic_tr_area_um2'] / spec.F2_um2
+        if std_logic_tr_F2 <= 0:
+            std_logic_tr_F2 = spec.cell_area_F2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
+
+        model.std_logic_tr_F2 = std_logic_tr_F2
         model.sa_tr_area_factor = self.sa_tr_area_factor
         model.std_tr_area_factor = self.std_tr_area_factor
 
@@ -649,9 +657,9 @@ class PimAreaModel:
 
             # Transistor area depends on component placement
             if comp_type in ('row_specific', 'column_specific'):
-                tr_area = tr.logic_tr_area_um2 * tr.sa_tr_area_factor
+                tr_area = tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
             else:
-                tr_area = tr.std_logic_tr_area_um2 * tr.std_tr_area_factor
+                tr_area = tr.std_logic_tr_F2 * tr.F2_um2 * tr.std_tr_area_factor
 
             result.area_um2 = num_features * num_tr * tr_area
             result.total_transistors = int(result.display_count * num_tr)

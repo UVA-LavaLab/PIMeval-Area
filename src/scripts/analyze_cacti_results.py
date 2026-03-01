@@ -141,6 +141,9 @@ def calculate_derived_params(params):
 
         # Logic transistor area (~ inverter area / 2, since inverter has 2 transistors)
         derived['logic_tr_area_um2'] = derived['inverter_area_um2'] / 2
+        if tech_um:
+            F2_um2 = tech_um ** 2
+            derived['logic_tr_F2'] = derived['logic_tr_area_um2'] / F2_um2
 
     # ==========================================================================
     # Standard Digital Logic Row Height Calculation
@@ -149,6 +152,9 @@ def calculate_derived_params(params):
         derived['std_row_h_um'] = params['g_tp.cell_h_def']
         derived['std_inverter_area_um2'] = params['g_tp.cell_h_def'] * derived['inverter_w_um']
         derived['std_logic_tr_area_um2'] = derived['std_inverter_area_um2'] / 2
+        if tech_um:
+            F2_um2 = tech_um ** 2
+            derived['std_logic_tr_F2'] = derived['std_logic_tr_area_um2'] / F2_um2
 
     return derived
 
@@ -252,6 +258,8 @@ def format_results(params, derived, filepath):
         lines.append(f"  Inverter area: gate.h * gate.w = {derived['inverter_area_um2']:.6f} um^2")
     if 'logic_tr_area_um2' in derived:
         lines.append(f"  Logic transistor area: {derived['logic_tr_area_um2']:.6f} um^2 (~ inverter_area / 2)")
+        if 'logic_tr_F2' in derived:
+            lines.append(f"  Logic transistor area: {derived['logic_tr_F2']:.2f} F^2")
         lines.append(f"  Logic transistor to 1T1C cell area ratio: {derived['logic_tr_area_um2'] / derived['dram_cell_area_um2']:.6f}")
 
     # Standard Digital Logic Row Height Section
@@ -261,6 +269,8 @@ def format_results(params, derived, filepath):
         lines.append(f"  gate.w (inverter width): {derived['inverter_w_um']:.4f} um (same as above)")
         lines.append(f"  Inverter area: g_tp.cell_h_def * gate.w = {derived['std_row_h_um']} * {derived['inverter_w_um']:.4f} = {derived['std_inverter_area_um2']:.6f} um^2")
         lines.append(f"  Logic transistor area: {derived['std_logic_tr_area_um2']:.6f} um^2 (~ inverter_area / 2)")
+        if 'std_logic_tr_F2' in derived:
+            lines.append(f"  Logic transistor area: {derived['std_logic_tr_F2']:.2f} F^2")
         lines.append(f"  Logic transistor to 1T1C cell area ratio: {derived['std_logic_tr_area_um2'] / derived['dram_cell_area_um2']:.6f}")
 
     lines.append("\n" + "=" * 70)
