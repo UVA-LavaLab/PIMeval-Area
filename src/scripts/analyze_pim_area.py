@@ -114,18 +114,24 @@ class TransistorModel:
 
     def format_lines(self):
         """Format transistor area model as report lines."""
-        sa_um2 = self.logic_tr_F2 * self.F2_um2
-        std_um2 = self.std_logic_tr_F2 * self.F2_um2
-        sa_equiv = self.logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
-        std_equiv = self.std_logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        raw_sa_um2 = self.logic_tr_F2 * self.F2_um2
+        raw_std_um2 = self.std_logic_tr_F2 * self.F2_um2
+        raw_sa_eq = self.logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        raw_std_eq = self.std_logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        eff_sa_F2 = self.logic_tr_F2 * self.sa_tr_area_factor
+        eff_std_F2 = self.std_logic_tr_F2 * self.std_tr_area_factor
+        eff_sa_um2 = eff_sa_F2 * self.F2_um2
+        eff_std_um2 = eff_std_F2 * self.F2_um2
+        eff_sa_eq = eff_sa_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        eff_std_eq = eff_std_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
         lines = []
         lines.append("Transistor Area Model:")
-        lines.append(f"  Row/Col Logic Tr:          {self.logic_tr_F2:>10.2f} F^2  ({sa_um2:.6f} um^2)")
-        lines.append(f"  Std Cell Logic Tr:         {self.std_logic_tr_F2:>10.2f} F^2  ({std_um2:.6f} um^2)")
-        lines.append(f"  Row/Col Scale Factor:      {self.sa_tr_area_factor:>10.1f}")
-        lines.append(f"  Std Cell Scale Factor:     {self.std_tr_area_factor:>10.1f}")
-        lines.append(f"  Row/Col Equiv. 1T1C:       {sa_equiv:>10.2f}")
-        lines.append(f"  Std Cell Equiv. 1T1C:      {std_equiv:>10.2f}")
+        lines.append(f"  CACTI Min Logic Tr (INV/2):         {self.logic_tr_F2:>8.2f} F^2  ({raw_sa_um2:.6f} um^2, Equiv. 1T1C {raw_sa_eq:.2f})")
+        lines.append(f"  CACTI Min Std-H Logic Tr:           {self.std_logic_tr_F2:>8.2f} F^2  ({raw_std_um2:.6f} um^2, Equiv. 1T1C {raw_std_eq:.2f})")
+        lines.append(f"  Scale Factor (Near-SA):             {self.sa_tr_area_factor:>8.1f} x")
+        lines.append(f"  Scale Factor (Std. Logic):          {self.std_tr_area_factor:>8.1f} x")
+        lines.append(f"  Est. Near-SA Logic Tr:              {eff_sa_F2:>8.2f} F^2  ({eff_sa_um2:.6f} um^2, Equiv. 1T1C {eff_sa_eq:.2f})")
+        lines.append(f"  Est. Std Logic Tr (w/ Phys. Impl.): {eff_std_F2:>8.2f} F^2  ({eff_std_um2:.6f} um^2, Equiv. 1T1C {eff_std_eq:.2f})")
         lines.append("")
         return lines
 
