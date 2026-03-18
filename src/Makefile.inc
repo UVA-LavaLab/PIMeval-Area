@@ -25,6 +25,12 @@ RTL_MODULES := \
     fulcrum_fp_add32 \
     fulcrum_fp_mul32 \
     fulcrum_regfile \
+    aim_bf16_mul \
+    aim_ex_cmp \
+    aim_ma_shifter \
+    aim_adder_tree \
+    aim_accumulator \
+    aim_global_buffer \
 
 # =============================================================================
 # PIM Area Analysis Parameters (can be overridden from command line)
@@ -64,3 +70,4 @@ PIM_ANALYSES := \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,$(PIM_SALP) \
+    cacti_DDR4_4Gb_AiM,pim_AiM,1 \
