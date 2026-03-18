@@ -1,6 +1,6 @@
 // BF16 multiply: sign, unbiased exponent, normalized 16b mantissa. BF16: [15]sign [14:7]exp [6:0]frac
 module aim_bf16_mul #(
-  parameter bit FLUSH_SUBNORMALS_TO_ZERO = 1'b1
+  parameter FLUSH_SUBNORMALS_TO_ZERO = 1'b1
 ) (
   input  wire [15:0] a,
   input  wire [15:0] b,
@@ -10,7 +10,7 @@ module aim_bf16_mul #(
 );
 
   localparam integer BIAS = 127;
-  wire signed [8:0] bias_s9 = $signed(9'(BIAS));
+  wire signed [8:0] bias_s9 = $signed({1'b0, 8'd127});
 
   wire sa = a[15];
   wire [7:0] ea = a[14:7];

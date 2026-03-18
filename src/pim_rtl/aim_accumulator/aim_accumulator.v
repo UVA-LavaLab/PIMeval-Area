@@ -25,14 +25,14 @@ module aim_accumulator #(
     found = 1'b0;
     for (i = SUM_W-1; i >= 0; i = i - 1) begin
       if (!found && mag[i]) begin
-        lead_pos = i[$clog2(SUM_W)-1:0];
+        lead_pos = i[4:0];
         found = 1'b1;
       end
     end
   end
 
   wire signed [EW:0] lead_pos_s = $signed({1'b0, lead_pos});
-  wire signed [EW:0] shift_s = lead_pos_s - $signed((EW+1)'(TARGET_MSB));
+  wire signed [EW:0] shift_s = lead_pos_s - TARGET_MSB[EW:0];
   localparam integer WORK_W = SUM_W + 8;
   wire [WORK_W-1:0] mag_w = {{(WORK_W-SUM_W){1'b0}}, mag};
   wire [7:0] rsh = (shift_s > 0) ? shift_s[7:0] : 8'd0;
@@ -48,6 +48,7 @@ module aim_accumulator #(
   wire [23:0] mant24 = norm_pre[23:0];
 
   reg guard, roundb, sticky;
+  integer j;
   always @(*) begin
     guard  = 1'b0;
     roundb = 1'b0;
@@ -58,7 +59,10 @@ module aim_accumulator #(
       if (rsh >= 2) roundb = mag_w[rsh-2];
 
       if (rsh >= 3) begin
-        sticky = |mag_w[rsh-3:0];
+        sticky = 1'b0;
+        for (j = 0; j < WORK_W; j = j + 1) begin
+          if (j <= rsh - 3) sticky = sticky | mag_w[j];
+        end
       end else begin
         sticky = 1'b0;
       end
@@ -75,7 +79,7 @@ module aim_accumulator #(
   wire signed [EW:0] exp_unb_post =
       round_carry ? (exp_unb_w + 1'sd1) : exp_unb_w;
 
-  wire signed [EW+1:0] exp_bias_w = exp_unb_post + $signed((EW+2)'(FP32_BIAS));
+  wire signed [EW+1:0] exp_bias_w = exp_unb_post + $signed(FP32_BIAS[EW+1:0]);
   wire exp_over = (exp_bias_w >= 10'sd255);
   wire exp_under = (exp_bias_w <= 10'sd0);
 
