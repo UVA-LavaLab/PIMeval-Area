@@ -49,6 +49,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
 | FlexiDRAM    | Analog | VTC-SA | [ASPLOS'23](https://doi.org/10.1145/3575693.3575748) |
 | DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
 | Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
+| AiM          | Digital | BF16 MAC pipeline, global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
 
 ## How to Use
 
@@ -61,8 +62,8 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
 
 Clone the repository with submodules:
 ```bash
-git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMAreaModel.git
-cd PIMAreaModel
+git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMarea.git
+cd PIMarea
 ```
 
 Build CACTI:
@@ -108,7 +109,8 @@ make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_arch_baseline SALP=
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
 | `PIM_SA_TR_AREA_FACTOR` | Area multiplier for row/column transistors | `1.0` |
-| `PIM_STD_TR_AREA_FACTOR` | Area multiplier for standard cell transistors | `4.0` |
+| `PIM_STD_TR_AREA_FACTOR` | Area multiplier for standard cell transistors | `6.0` |
+| `MEM_CELL_FF` | 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
 Example with custom parameters:
 ```bash
@@ -117,41 +119,48 @@ make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0
 
 ## Area Overhead Results
 
-### DRISA 1T1C Variants (4Gb, 256-row x 8192-column subarray, SALP=128 half)
+### DRISA 1T1C Variants (4Gb, 256-row x 8192-column subarray, SALP=256 full)
 
-| Config | Subarray Overhead | Chip Overhead |
+| Config | Subarray Overhead | Die Overhead |
 |--------|-------------------|---------------|
-| DRISA 1T1C-nor | 25.48% | 10.17% |
-| DRISA 1T1C-mixed | 76.44% | 30.52% |
-| DRISA 1T1C-adder | 52.56% | 20.98% |
+| DRISA 1T1C-nor | 25.34% | 20.92% |
+| DRISA 1T1C-mixed | 68.02% | 56.15% |
+| DRISA 1T1C-adder | 48.01% | 39.63% |
 
 ### Fulcrum Variants (8Gb HBM, 512-row x 8192-column subarray, SALP=16 half)
 
-| Config | Subarray Overhead | Chip Overhead |
+| Config | Subarray Overhead | Die Overhead |
 |--------|-------------------|---------------|
-| Fulcrum INT | 90.23% | 34.01% |
-| Fulcrum INT/FP | 157.83% | 59.50% |
+| Fulcrum INT | 93.37% | 37.02% |
+| Fulcrum INT/FP | 174.42% | 69.16% |
 
-### ReDRAM (1Gb, 1024-row x 1024-column subarray, SALP=2 half)
+### ReDRAM (1Gb, 1024-row x 1024-column subarray, SALP=4 full)
 
-| Config | Subarray Overhead | Chip Overhead |
+| Config | Subarray Overhead | Die Overhead |
 |--------|-------------------|---------------|
-| ReDRAM | 8.01% | 3.43% |
+| ReDRAM | 7.09% | 6.16% |
+
+### AiM (4Gb, 1024-row x 8192-column subarray, SALP=1)
+
+| Config | Subarray Overhead | Die Overhead |
+|--------|-------------------|---------------|
+| AiM | 4.39% | 3.43% |
 
 ### Cross-Architecture Comparison (DDR4 8Gb x16 3200, SALP=half)
 
 Normalized comparison on a common 8Gb DDR4 baseline (1024-row x 16384-column subarray):
 
-| PIM Architecture | Subarray Overhead | Chip Overhead |
+| PIM Architecture | Subarray Overhead | Die Overhead |
 |------------------|-------------------|---------------|
 | Baseline (no PIM) | 0.00% | 0.00% |
-| ReDRAM | 18.65% | 6.69% |
-| FlexiDRAM | 9.95% | 3.57% |
-| DRISA 1T1C-nor | 9.95% | 3.57% |
-| DRISA 1T1C-mixed | 29.85% | 10.70% |
-| DRISA 1T1C-adder | 20.52% | 7.36% |
-| Fulcrum INT | 40.30% | 14.45% |
-| Fulcrum INT/FP | 60.71% | 21.77% |
+| ReDRAM | 14.31% | 5.50% |
+| FlexiDRAM | 7.63% | 2.93% |
+| DRISA 1T1C-nor | 9.07% | 3.48% |
+| DRISA 1T1C-mixed | 24.33% | 9.34% |
+| DRISA 1T1C-adder | 17.18% | 6.59% |
+| Fulcrum INT | 37.80% | 14.51% |
+| Fulcrum INT/FP | 61.29% | 23.53% |
+| AiM | 1.18% | 0.91% |
 
 ## Source Code Organization
 
