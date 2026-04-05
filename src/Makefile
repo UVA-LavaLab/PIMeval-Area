@@ -76,7 +76,7 @@ help:
 	@echo "  Example: make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0"
 	@echo ""
 	@echo "Individual modules:"
-	@echo "  make yosys-<module>  - Synthesize a single module"
+	@echo "  make yosys-<family>/<module>  - Synthesize a single RTL block (e.g. yosys-aim/aim_bf16_mul)"
 
 # =============================================================================
 # CACTI Rules
@@ -86,7 +86,7 @@ cacti: $(CACTI_LOGS)
 $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg
 	@echo "==> CACTI: $*"
 	@mkdir -p $(CACTI_OUT_DIR)
-	cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
+	@cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
 
 # =============================================================================
 # Yosys Rules
@@ -97,7 +97,7 @@ yosys: $(YOSYS_BLIFS)
 $(YOSYS_OUT_DIR)/%/yosys.blif: $(PIM_RTL_DIR)/%/*.v $(PIM_RTL_DIR)/%/synth.ys
 	@echo "==> Yosys: $*"
 	@mkdir -p $(YOSYS_OUT_DIR)/$*
-	cd $(PIM_RTL_DIR)/$* && $(YOSYS) -s synth.ys 2>&1 | tee $(YOSYS_OUT_DIR)/$*/yosys.log
+	@cd $(PIM_RTL_DIR)/$* && $(YOSYS) -s synth.ys > $(YOSYS_OUT_DIR)/$*/yosys.log 2>&1
 
 # Convenience target for individual modules
 yosys-%:
@@ -108,19 +108,27 @@ yosys-%:
 # =============================================================================
 analyze: analyze-cacti analyze-yosys
 
+ANALYZE_CACTI_LOG := $(ANALYSIS_OUT_DIR)/analyze_cacti.log
+
 analyze-cacti: $(CACTI_LOGS)
 	@echo "=== CACTI Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
+	@rm -f $(ANALYZE_CACTI_LOG)
 	@for log in $(CACTI_LOGS); do \
 		name=$$(basename $$log .log); \
-		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(ANALYSIS_OUT_DIR)/$$name 2>/dev/null || echo "[$$name: No results]"; \
+		echo "  -> $$name"; \
+		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(ANALYSIS_OUT_DIR)/$$name >> $(ANALYZE_CACTI_LOG) 2>&1 || echo "[$$name: No results]" >> $(ANALYZE_CACTI_LOG); \
 	done
+	@echo "  Log: $(ANALYZE_CACTI_LOG)"
+
+ANALYZE_YOSYS_LOG := $(ANALYSIS_OUT_DIR)/analyze_yosys.log
 
 analyze-yosys: $(YOSYS_BLIFS)
 	@echo "=== Yosys Transistor Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/transistor_results.log
-	@cat $(ANALYSIS_OUT_DIR)/transistor_results.log
+	@python3 $(SCRIPTS_DIR)/analyze_yosys_stats.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(ANALYSIS_OUT_DIR)/transistor_results.log > $(ANALYZE_YOSYS_LOG) 2>&1
+	@echo "  Log: $(ANALYZE_YOSYS_LOG)"
+	@echo "  Results: $(ANALYSIS_OUT_DIR)/transistor_results.log"
 
 # PIM area analysis (requires CACTI and Yosys results)
 # Usage:
@@ -138,6 +146,7 @@ analyze-pim: analyze-cacti analyze-yosys
 		dram=$$(echo $$cfg | cut -d',' -f1); \
 		pim=$$(echo $$cfg | cut -d',' -f2); \
 		salp=$$(echo $$cfg | cut -d',' -f3); \
+		echo "  -> $$pim ($$dram, SALP=$$salp)"; \
 		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
 			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
@@ -145,13 +154,10 @@ analyze-pim: analyze-cacti analyze-yosys
 			-salp $$salp \
 			-sa_tr_area_factor $(PIM_SA_TR_AREA_FACTOR) \
 			-std_tr_area_factor $(PIM_STD_TR_AREA_FACTOR) \
-			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS); \
+			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS) 2>&1; \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
-	@echo ""
-	@echo "=== Summary ==="
-	@echo ""
-	@cat $(PIM_AREA_RESULTS)
+	@echo "  Results: $(PIM_AREA_RESULTS)"
 
 # Single PIM analysis with custom parameters
 PIM  ?= pim_DRISA_1T1C_nor
@@ -160,8 +166,12 @@ SALP ?= $(PIM_SALP)
 SA_TR_FACTOR ?= $(PIM_SA_TR_AREA_FACTOR)
 STD_TR_FACTOR ?= $(PIM_STD_TR_AREA_FACTOR)
 
+PIM_AREA_SINGLE := $(ANALYSIS_OUT_DIR)/pim_area_single.log
+
 analyze-pim-single: analyze-cacti analyze-yosys
 	@echo "=== PIM Area Analysis (single) ==="
+	@echo "  -> $(PIM) ($(DRAM), SALP=$(SALP))"
+	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
 		-dram_spec $(ANALYSIS_OUT_DIR)/$(DRAM).json \
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
@@ -169,7 +179,8 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		-salp $(SALP) \
 		-sa_tr_area_factor $(SA_TR_FACTOR) \
 		-std_tr_area_factor $(STD_TR_FACTOR) \
-		--mem_cell_ff $(MEM_CELL_FF)
+		--mem_cell_ff $(MEM_CELL_FF) > $(PIM_AREA_SINGLE) 2>&1
+	@echo "  Results: $(PIM_AREA_SINGLE)"
 
 # =============================================================================
 # Clean

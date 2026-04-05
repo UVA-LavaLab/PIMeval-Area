@@ -4,7 +4,7 @@ Analyze transistor count from Yosys synthesis log files.
 
 Usage:
     analyze_yosys_stats.py <result_dir> [result_dir2 ...]
-    analyze_yosys_stats.py results_yosys/single_dff
+    analyze_yosys_stats.py results_yosys/common/single_dff
     analyze_yosys_stats.py results_yosys/*
 
 Author: Deyuan Guo

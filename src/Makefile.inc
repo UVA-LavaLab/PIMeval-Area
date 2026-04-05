@@ -9,28 +9,28 @@
 # Yosys RTL Modules (explicit list, in order for analysis output)
 # =============================================================================
 # Add new RTL modules here. Each module should have:
-#   - src/pim_rtl/<module>/<module>.v
-#   - src/pim_rtl/<module>/synth.ys
+#   - src/pim_rtl/<family>/<module>/<module>.v
+#   - src/pim_rtl/<family>/<module>/synth.ys
 RTL_MODULES := \
-    single_latch \
-    single_dff \
-    drisa_1t1c_nor \
-    drisa_1t1c_mixed \
-    int_add32 \
-    int_mul32 \
-    int_mul32_truncated \
-    fulcrum_bitwise \
-    fulcrum_int_add32 \
-    fulcrum_int_mul32 \
-    fulcrum_fp_add32 \
-    fulcrum_fp_mul32 \
-    fulcrum_regfile \
-    aim_bf16_mul \
-    aim_ex_cmp \
-    aim_ma_shifter \
-    aim_adder_tree \
-    aim_accumulator \
-    aim_global_buffer \
+    common/single_latch \
+    common/single_dff \
+    common/int_add32 \
+    common/int_mul32 \
+    common/int_mul32_truncated \
+    drisa/drisa_1t1c_nor \
+    drisa/drisa_1t1c_mixed \
+    fulcrum/fulcrum_bitwise \
+    fulcrum/fulcrum_int_add32 \
+    fulcrum/fulcrum_int_mul32 \
+    fulcrum/fulcrum_fp_add32 \
+    fulcrum/fulcrum_fp_mul32 \
+    fulcrum/fulcrum_regfile \
+    aim/aim_bf16_mul \
+    aim/aim_ex_cmp \
+    aim/aim_ma_shifter \
+    aim/aim_adder_tree \
+    aim/aim_accumulator \
+    aim/aim_global_buffer \
 
 # =============================================================================
 # PIM Area Analysis Parameters (can be overridden from command line)

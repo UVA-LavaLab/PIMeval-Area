@@ -20,7 +20,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
      [CACTI]                                [Yosys]
         |                                      |
         v                                      v
-  results_cacti/*.log                   results_yosys/*/yosys.log
+  results_cacti/*.log                   results_yosys/*/*/yosys.log
         |                                      |
         v                                      v
   [analyze_cacti_results.py]         [analyze_yosys_stats.py]
