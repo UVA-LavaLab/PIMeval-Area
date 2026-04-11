@@ -14,9 +14,15 @@
 RTL_MODULES := \
     common/single_latch \
     common/single_dff \
-    common/int_add32 \
-    common/int_mul32 \
-    common/int_mul32_truncated \
+    common/add_int8 \
+    common/add_int16 \
+    common/add_int32 \
+    common/mul_int8 \
+    common/mul_int8_truncated \
+    common/mul_int16 \
+    common/mul_int16_truncated \
+    common/mul_int32 \
+    common/mul_int32_truncated \
     drisa/drisa_1t1c_nor \
     drisa/drisa_1t1c_mixed \
     fulcrum/fulcrum_bitwise \

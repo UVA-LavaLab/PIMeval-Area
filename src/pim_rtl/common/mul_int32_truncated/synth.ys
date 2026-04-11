@@ -1,9 +1,9 @@
 # Yosys script (yosys -s <script>)
-# 32-bit Integer Multiplier
+# 32-bit Integer Multiplier (truncated to 32-bit result)
 # deyuan, 02/15/2026
 
 log "INFO: Read Verilog"
-read -sv int_mul32.v
+read -sv mul_int32_truncated.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
@@ -27,4 +27,4 @@ log "INFO: ABC Gate Mapping"
 # Map to: NOT (implicit), NAND, NOR, XOR, XNOR, MUX
 abc -g NAND,NOR,XOR,XNOR,MUX
 stat
-write_blif ../../../results_yosys/common/int_mul32/yosys.blif
+write_blif ../../../results_yosys/common/mul_int32_truncated/yosys.blif

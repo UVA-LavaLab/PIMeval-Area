@@ -1,9 +1,9 @@
 # Yosys script (yosys -s <script>)
-# 32-bit Integer Adder
-# deyuan, 02/15/2026
+# 16-bit Integer Multiplier
+# deyuan, 04/2026
 
 log "INFO: Read Verilog"
-read -sv int_add32.v
+read -sv mul_int16.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
@@ -27,4 +27,4 @@ log "INFO: ABC Gate Mapping"
 # Map to: NOT (implicit), NAND, NOR, XOR, XNOR, MUX
 abc -g NAND,NOR,XOR,XNOR,MUX
 stat
-write_blif ../../../results_yosys/common/int_add32/yosys.blif
+write_blif ../../../results_yosys/common/mul_int16/yosys.blif
