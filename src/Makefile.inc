@@ -44,12 +44,10 @@ RTL_MODULES := \
 # PIM SALP can be half, full, or a specific integer
 # Usage: make analyze-pim PIM_SALP=1
 PIM_SALP ?= half
-# Area multiplier for row/col transistors within subarray
-# Usage: make analyze-pim PIM_SA_TR_AREA_FACTOR=1.0
-PIM_SA_TR_AREA_FACTOR ?= 1.0
-# Area multiplier for standard transistors at subarray or higher level
-# Usage: make analyze-pim PIM_STD_TR_AREA_FACTOR=6.0
-PIM_STD_TR_AREA_FACTOR ?= 6.0
+# Area model config file (linear + flat model parameters)
+# Options: area_model_optimistic.cfg (default) or area_model_pessimistic.cfg
+# Usage: make analyze-pim MODEL_CONFIG=configs_model/area_model_pessimistic.cfg
+MODEL_CONFIG ?= configs_model/area_model_optimistic.cfg
 # 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM)
 # Usage: make analyze-pim MEM_CELL_FF=6
 MEM_CELL_FF ?= 6

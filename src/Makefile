@@ -69,11 +69,10 @@ help:
 	@echo ""
 	@echo "PIM Analysis Parameters (can override on command line):"
 	@echo "  PIM_SALP=<half|full|N>      - Subarray-level parallelism (default: half)"
-	@echo "  PIM_SA_TR_AREA_FACTOR=<f>   - Area multiplier for row/col transistors (default: 1.0)"
-	@echo "  PIM_STD_TR_AREA_FACTOR=<f>  - Area multiplier for standard cell transistors (default: 4.0)"
+	@echo "  MODEL_CONFIG=<path>         - Area model config file (default: configs_model/area_model_optimistic.cfg)"
 	@echo "  MEM_CELL_FF=<4|6>           - 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: 4)"
 	@echo ""
-	@echo "  Example: make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0"
+	@echo "  Example: make analyze-pim PIM_SALP=full MODEL_CONFIG=configs_model/area_model_pessimistic.cfg"
 	@echo ""
 	@echo "Individual modules:"
 	@echo "  make yosys-<family>/<module>  - Synthesize a single RTL block (e.g. yosys-aim/aim_bf16_mul)"
@@ -136,6 +135,7 @@ analyze-yosys: $(YOSYS_BLIFS)
 #
 # PIM analysis configurations are defined in Makefile.inc
 PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
+PIM_AREA_REPORT  := $(ANALYSIS_OUT_DIR)/pim_area_report.log
 
 analyze-pim: analyze-cacti analyze-yosys
 	@echo "=== PIM Area Analysis ==="
@@ -151,19 +151,18 @@ analyze-pim: analyze-cacti analyze-yosys
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
 			-yosys_results $(YOSYS_ANALYSIS_LOG) \
 			-salp $$salp \
-			-sa_tr_area_factor $(PIM_SA_TR_AREA_FACTOR) \
-			-std_tr_area_factor $(PIM_STD_TR_AREA_FACTOR) \
+			--model_config $(MODEL_CONFIG) \
 			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS) 2>&1; \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
+	@python3 $(SCRIPTS_DIR)/generate_pim_report.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
 	@echo "  Results: $(PIM_AREA_RESULTS)"
+	@echo "  Report:  $(PIM_AREA_REPORT)"
 
 # Single PIM analysis with custom parameters
 PIM  ?= pim_DRISA_1T1C_nor
 DRAM ?= cacti_DDR4_4Gb_DRISA_1T1C
 SALP ?= $(PIM_SALP)
-SA_TR_FACTOR ?= $(PIM_SA_TR_AREA_FACTOR)
-STD_TR_FACTOR ?= $(PIM_STD_TR_AREA_FACTOR)
 
 PIM_AREA_SINGLE := $(ANALYSIS_OUT_DIR)/pim_area_single.log
 
@@ -176,8 +175,7 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
 		-yosys_results $(YOSYS_ANALYSIS_LOG) \
 		-salp $(SALP) \
-		-sa_tr_area_factor $(SA_TR_FACTOR) \
-		-std_tr_area_factor $(STD_TR_FACTOR) \
+		--model_config $(MODEL_CONFIG) \
 		--mem_cell_ff $(MEM_CELL_FF) > $(PIM_AREA_SINGLE) 2>&1
 	@echo "  Results: $(PIM_AREA_SINGLE)"
 

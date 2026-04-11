@@ -159,6 +159,7 @@ class PimComponentResult:
         self.pct_of_subarray = 0.0
         self.rtl_module = ''
         self.tr_source_note = ''
+        self.area_model = ''
         self.is_dcc = False
         self.dcc_note = ''
 
@@ -266,8 +267,19 @@ class PimAreaModel:
         self.pim_memory_cell_F2 = None
         self.pim_components = []
 
-        # Yosys transistor counts cache
+        # Model config
+        self.model_config_path = ''
+
+        # Yosys data cache
         self.yosys_transistor_counts = {}
+        self.yosys_fo2_capped = {}
+
+        # Linear model parameters (from model config)
+        self.has_linear_model = False
+        self.synthesis_tech_nm = 14
+        self.gate_slope = 0.0
+        self.inter_slope = 0.0
+        self.pnr_multiplier = 1.0
 
         # Analysis results (populated by compute steps)
         self.dram_baseline = None    # DramSpec
@@ -295,10 +307,8 @@ class PimAreaModel:
                             help='Yosys transistor results file (default: auto-detect)')
         parser.add_argument('-salp', type=str, default='1',
                             help='Subarray-level parallelism: N, half, or full (default: 1)')
-        parser.add_argument('-sa_tr_area_factor', type=float, default=1.0,
-                            help='Area multiplier for row/col transistors within subarray (default: 1.0)')
-        parser.add_argument('-std_tr_area_factor', type=float, default=4.0,
-                            help='Area multiplier for standard transistors at subarray or higher level (default: 4.0)')
+        parser.add_argument('--model_config', type=str, default='',
+                            help='Area model config file (e.g., configs_model/area_model_optimistic.cfg)')
         parser.add_argument('--mem_cell_ff', type=int, default=4,
                             help='1T1C memory cell area in F^2; 4 = CACTI default, 6 = commodity DRAM (default: 4)')
         parser.add_argument('-o', '--output', type=str, default='',
@@ -310,16 +320,38 @@ class PimAreaModel:
         self.pim_spec_path = parsed.pim_spec
         self.yosys_results_path = parsed.yosys_results
         self.salp_str = parsed.salp.lower()
-        self.sa_tr_area_factor = parsed.sa_tr_area_factor
-        self.std_tr_area_factor = parsed.std_tr_area_factor
         self.mem_cell_ff = parsed.mem_cell_ff
         self.output_path = parsed.output
+
+        if parsed.model_config:
+            self.load_model_config(parsed.model_config)
 
         if not self.yosys_results_path:
             base_dir = os.path.dirname(self.dram_spec_path)
             candidate = os.path.join(base_dir, 'yosys_analysis.log')
             if os.path.exists(candidate):
                 self.yosys_results_path = candidate
+
+    def load_model_config(self, config_path):
+        """Load area model parameters from config file."""
+        if not os.path.exists(config_path):
+            raise FileNotFoundError(f"Model config not found: {config_path}")
+
+        config = configparser.ConfigParser()
+        config.read(config_path)
+
+        if config.has_section('linear_model'):
+            self.has_linear_model = True
+            self.synthesis_tech_nm = config.getint('linear_model', 'synthesis_tech_nm', fallback=14)
+            self.gate_slope = config.getfloat('linear_model', 'gate_slope', fallback=0.0)
+            self.inter_slope = config.getfloat('linear_model', 'inter_slope', fallback=0.0)
+            self.pnr_multiplier = config.getfloat('linear_model', 'pnr_multiplier', fallback=1.0)
+
+        if config.has_section('flat_model'):
+            self.sa_tr_area_factor = config.getfloat('flat_model', 'sa_tr_area_factor', fallback=1.0)
+            self.std_tr_area_factor = config.getfloat('flat_model', 'std_tr_area_factor', fallback=6.0)
+
+        self.model_config_path = config_path
 
     def read_dram_spec(self):
         """Read DRAM specifications from CACTI JSON output."""
@@ -359,7 +391,7 @@ class PimAreaModel:
         self.dram['num_subarrays_per_bank'] = int(bits_per_bank / bits_per_subarray)
 
     def read_yosys_results(self):
-        """Read Yosys transistor counts from log file."""
+        """Read Yosys transistor counts and netlist features from log file."""
         if not self.yosys_results_path or not os.path.exists(self.yosys_results_path):
             return
 
@@ -371,6 +403,15 @@ class PimAreaModel:
 
         for module_name, transistor_count in matches:
             self.yosys_transistor_counts[module_name] = int(transistor_count)
+
+        cur = None
+        for line in content.splitlines():
+            line = line.strip()
+            if line.startswith('===') and line.endswith('==='):
+                cur = line.strip('= ')
+            elif cur and line.startswith('Sum FO^2 Capped'):
+                val = line.split(':')[-1].strip()
+                self.yosys_fo2_capped[cur] = int(val)
 
     def read_pim_spec(self):
         """Read PIM architecture specification from config file."""
@@ -400,6 +441,8 @@ class PimAreaModel:
                     if rtl_module in self.yosys_transistor_counts:
                         component['num_transistors'] = self.yosys_transistor_counts[rtl_module]
                         component['rtl_module'] = rtl_module
+                        if rtl_module in self.yosys_fo2_capped:
+                            component['fo2_capped'] = self.yosys_fo2_capped[rtl_module]
                     else:
                         print(f"Warning: RTL module '{rtl_module}' not found in Yosys results",
                               file=sys.stderr)
@@ -673,27 +716,44 @@ class PimAreaModel:
             else:
                 result.display_count = num_features
 
-            # Transistor area depends on component placement
+            # Transistor area depends on component placement and model
+            use_linear = (self.has_linear_model
+                          and comp_type not in ('row_specific', 'column_specific')
+                          and 'fo2_capped' in comp)
+
             if comp_type in ('row_specific', 'column_specific'):
                 tr_area = tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
+                result.area_um2 = num_features * num_tr * tr_area
+                result.area_model = 'flat'
+            elif use_linear:
+                target_tech_nm = self.dram['tech_size_nm']
+                tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
+                gate_area = self.gate_slope * num_tr * tech_scale
+                inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
+                result.area_um2 = num_features * self.pnr_multiplier * (gate_area + inter_area)
+                result.area_model = 'linear'
             else:
                 tr_area = tr.std_logic_tr_F2 * tr.F2_um2 * tr.std_tr_area_factor
+                result.area_um2 = num_features * num_tr * tr_area
+                result.area_model = 'flat'
 
-            result.area_um2 = num_features * num_tr * tr_area
             result.total_transistors = int(result.display_count * num_tr)
             result.pct_of_subarray = (result.area_um2 / subarray_area * 100
                                       if subarray_area > 0 else 0)
 
             # Source annotation
+            model_tag = ' [linear]' if use_linear else ''
             if result.rtl_module:
                 cpf = comp.get('num_columns_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
                 if cpf > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(cpf)} columns)"
+                    result.tr_source_note = f"({result.rtl_module} per {int(cpf)} columns){model_tag}"
                 elif rpf > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(rpf)} rows)"
+                    result.tr_source_note = f"({result.rtl_module} per {int(rpf)} rows){model_tag}"
                 else:
-                    result.tr_source_note = f"({result.rtl_module})"
+                    result.tr_source_note = f"({result.rtl_module}){model_tag}"
+            elif model_tag:
+                result.tr_source_note = model_tag.strip()
 
             # Accumulate area totals
             self.total_pim_per_subarray_um2 += result.area_um2
@@ -702,9 +762,9 @@ class PimAreaModel:
                 per_bank = comp.get('num_features_per_bank', 0)
                 per_rank = comp.get('num_features_per_rank', 0)
                 if per_bank > 0:
-                    self.total_bank_level_um2 += per_bank * num_tr * tr_area
+                    self.total_bank_level_um2 += result.area_um2 * num_subarrays
                 elif per_rank > 0:
-                    self.total_bank_level_um2 += per_rank * num_tr * tr_area / num_banks
+                    self.total_bank_level_um2 += result.area_um2 * num_subarrays
             else:
                 self.total_subarray_level_um2 += result.area_um2
 
@@ -746,8 +806,15 @@ class PimAreaModel:
         else:
             lines.append(f"  SALP:                      {self.salp}")
         lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
-        lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
-        lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
+        if self.has_linear_model:
+            lines.append(f"  Area Model:                {os.path.basename(self.model_config_path)}")
+            lines.append(f"    Linear: gate={self.gate_slope:.6f} inter={self.inter_slope:.6f} "
+                         f"pnr={self.pnr_multiplier:.1f}x synth={self.synthesis_tech_nm}nm")
+            lines.append(f"    Flat:   sa_factor={self.sa_tr_area_factor:.1f} "
+                         f"std_factor={self.std_tr_area_factor:.1f}")
+        else:
+            lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
+            lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
         lines.append("")
         return lines
 
