@@ -8,7 +8,8 @@ outside of itself.
 
 ```
 calibration/
-├── dc_area/                  DC synthesis area results (14nm, 5 frequencies)
+├── dc_area/                  DC synthesis area results (14nm, 6 frequencies)
+│   ├── result_area_0p25GHz.txt
 │   ├── result_area_0p5GHz.txt
 │   ├── result_area_0p75GHz.txt
 │   ├── result_area_1GHz.txt
@@ -31,7 +32,7 @@ calibration/
 ## Data Provenance
 
 - **DC area results**: Synopsys Design Compiler at 14nm, target frequencies
-  0.5–1.5 GHz (5 points). Each file contains per-module area breakdown
+  0.25–1.5 GHz (6 points). Each file contains per-module area breakdown
   (Combinational, Noncombinational, Net_Interconnect, Total).
   Higher frequencies (1.75, 2.0 GHz) are excluded due to timing violations.
 
