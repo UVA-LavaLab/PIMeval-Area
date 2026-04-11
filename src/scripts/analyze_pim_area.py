@@ -317,7 +317,7 @@ class PimAreaModel:
 
         if not self.yosys_results_path:
             base_dir = os.path.dirname(self.dram_spec_path)
-            candidate = os.path.join(base_dir, 'transistor_results.log')
+            candidate = os.path.join(base_dir, 'yosys_analysis.log')
             if os.path.exists(candidate):
                 self.yosys_results_path = candidate
 
@@ -416,8 +416,15 @@ class PimAreaModel:
                         component['num_features_per_subarray'] = config.getint(
                             section, 'num_features_per_subarray')
                 elif comp_type == 'subarray_specific':
-                    component['num_features_per_subarray'] = config.getint(
-                        section, 'num_features_per_subarray', fallback=1)
+                    if config.has_option(section, 'num_columns_per_feature'):
+                        component['num_columns_per_feature'] = config.getfloat(
+                            section, 'num_columns_per_feature')
+                    elif config.has_option(section, 'num_rows_per_feature'):
+                        component['num_rows_per_feature'] = config.getfloat(
+                            section, 'num_rows_per_feature')
+                    else:
+                        component['num_features_per_subarray'] = config.getint(
+                            section, 'num_features_per_subarray', fallback=1)
                 elif comp_type == 'higher_level':
                     component['num_features_per_bank'] = config.getint(
                         section, 'num_features_per_bank', fallback=0)
@@ -638,7 +645,12 @@ class PimAreaModel:
                     rows_per_feature = comp.get('num_rows_per_feature', 1.0)
                     num_features = rows / rows_per_feature
             elif comp_type == 'subarray_specific':
-                num_features = comp.get('num_features_per_subarray', 1)
+                if 'num_columns_per_feature' in comp:
+                    num_features = cols / comp['num_columns_per_feature']
+                elif 'num_rows_per_feature' in comp:
+                    num_features = rows / comp['num_rows_per_feature']
+                else:
+                    num_features = comp.get('num_features_per_subarray', 1)
             elif comp_type == 'higher_level':
                 per_bank = comp.get('num_features_per_bank', 0)
                 per_rank = comp.get('num_features_per_rank', 0)
@@ -674,10 +686,12 @@ class PimAreaModel:
 
             # Source annotation
             if result.rtl_module:
-                if comp_type == 'column_specific' and comp.get('num_columns_per_feature', 1.0) > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(comp['num_columns_per_feature'])} columns)"
-                elif comp_type == 'row_specific' and comp.get('num_rows_per_feature', 1.0) > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(comp['num_rows_per_feature'])} rows)"
+                cpf = comp.get('num_columns_per_feature', 0)
+                rpf = comp.get('num_rows_per_feature', 0)
+                if cpf > 1:
+                    result.tr_source_note = f"({result.rtl_module} per {int(cpf)} columns)"
+                elif rpf > 1:
+                    result.tr_source_note = f"({result.rtl_module} per {int(rpf)} rows)"
                 else:
                     result.tr_source_note = f"({result.rtl_module})"
 
