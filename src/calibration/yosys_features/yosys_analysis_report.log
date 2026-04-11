@@ -1,0 +1,32 @@
+Yosys Analysis Report
+Number of modules: 25
+Route Complexity: Sum(min(fo,16)^2)
+========================================================================
+  Module                        Transistors    Route Complexity
+  --------------------------------------------------------------------
+  single_latch                            8                   3
+  single_dff                             12                   3
+  add_int8                              208                 134
+  add_int16                             448                 306
+  add_int32                             928                 650
+  mul_int8                             1914                2145
+  mul_int8_truncated                    822                 835
+  mul_int16                            8464               13046
+  mul_int16_truncated                  3892                5116
+  mul_int32                           35066               36415
+  mul_int32_truncated                 16848               20545
+  drisa_1t1c_nor                         12                   7
+  drisa_1t1c_mixed                       44                  35
+  fulcrum_bitwise                       640                1049
+  fulcrum_int_add32                    1082                 792
+  fulcrum_int_mul32                   16848               20545
+  fulcrum_fp_add32                    14332               28688
+  fulcrum_fp_mul32                    21968               27741
+  fulcrum_regfile                      6658                7123
+  aim_bf16_mul                         2672                3295
+  aim_ex_cmp                           4578                5540
+  aim_ma_shifter                       1472                2494
+  aim_adder_tree                      11386                7731
+  aim_accumulator                      3562                6020
+  aim_global_buffer                   16470               11531
+  --------------------------------------------------------------------

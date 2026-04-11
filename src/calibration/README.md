@@ -1,0 +1,68 @@
+# PIM Area Model Calibration
+
+Self-contained calibration data and scripts for the PIM area linear regression
+model. This folder is a frozen snapshot — it does not depend on any code or data
+outside of itself.
+
+## Directory Structure
+
+```
+calibration/
+├── dc_area/                  DC synthesis area results (14nm, 5 frequencies)
+│   ├── result_area_0p5GHz.txt
+│   ├── result_area_0p75GHz.txt
+│   ├── result_area_1GHz.txt
+│   ├── result_area_1p25GHz.txt
+│   └── result_area_1p5GHz.txt
+├── yosys_features/           Yosys-derived features (transistor counts, fanout)
+│   ├── yosys_analysis.log
+│   └── yosys_analysis_report.log
+├── figures/                  Generated plots (not checked in)
+├── fit_area_model.py         Fit gate + interconnect regression at one frequency
+├── fit_freq_scaling.py       Sweep all frequencies, compare slopes and R^2
+├── run_all.sh                Run full calibration pipeline
+└── README.md
+```
+
+## Data Provenance
+
+- **DC area results**: Synopsys Design Compiler at 14nm, target frequencies
+  0.5–1.5 GHz (5 points). Each file contains per-module area breakdown
+  (Combinational, Noncombinational, Net_Interconnect, Total).
+  Higher frequencies (1.75, 2.0 GHz) are excluded due to timing violations.
+
+- **Yosys features**: Snapshot of `yosys_analysis.log` from the main build flow
+  (`make analyze-yosys`). Contains per-module transistor counts and netlist
+  complexity metrics including `Sum FO^2 Capped` (Σ min(fanout, 16)²) used as
+  the interconnect regression feature.
+
+## Model
+
+The area model uses two no-intercept linear regressions:
+
+- **Gate area** = α · Yosys transistor count
+- **Interconnect area** = β · Σ min(fanout, 16)²
+
+DC results at 14nm are scaled to 22nm via (22/14)² ≈ 2.469.
+
+## Usage
+
+```bash
+cd src/calibration
+./run_all.sh
+```
+
+Or run individual scripts:
+
+```bash
+# Fit at 1 GHz (default)
+python3 fit_area_model.py
+
+# Fit at a specific frequency
+python3 fit_area_model.py --dc dc_area/result_area_0p75GHz.txt
+
+# Frequency sweep with max freq filter
+python3 fit_freq_scaling.py --max-freq 1.5
+```
+
+Output figures are saved to `figures/`.

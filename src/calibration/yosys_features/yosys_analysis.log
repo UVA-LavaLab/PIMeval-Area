@@ -1,0 +1,600 @@
+=== single_latch ===
+  $_DLATCH_P_     :     1 x  8T =      8
+  --------------------------------------
+  TOTAL           :              8 transistors
+  Gates           :       1
+  Nets            :       3
+  Avg Fanout      :    1.00
+  Max Fanout      :       1
+  Sum Fanout^2    :       3
+  Sum FO^2 Capped :       3
+  Avg Fanin       :    2.00
+  Max Fanin       :       2
+  Avg Net Degree  :    2.00
+  Avg Gate Degree :    3.00
+  Net/Gate Ratio  :    3.00
+  Max Logic Depth :       1
+  Avg Logic Depth :    1.00
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== single_dff ===
+  $_DFF_P_        :     1 x 12T =     12
+  --------------------------------------
+  TOTAL           :             12 transistors
+  Gates           :       1
+  Nets            :       3
+  Avg Fanout      :    1.00
+  Max Fanout      :       1
+  Sum Fanout^2    :       3
+  Sum FO^2 Capped :       3
+  Avg Fanin       :    2.00
+  Max Fanin       :       2
+  Avg Net Degree  :    2.00
+  Avg Gate Degree :    3.00
+  Net/Gate Ratio  :    3.00
+  Max Logic Depth :       1
+  Avg Logic Depth :    1.00
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== add_int8 ===
+  $_NAND_         :     7 x  4T =     28
+  $_NOR_          :    12 x  4T =     48
+  $_NOT_          :     6 x  2T =     12
+  $_XNOR_         :     7 x  8T =     56
+  $_XOR_          :     8 x  8T =     64
+  --------------------------------------
+  TOTAL           :            208 transistors
+  Gates           :      40
+  Nets            :      56
+  Avg Fanout      :    1.46
+  Max Fanout      :       2
+  Sum Fanout^2    :     134
+  Sum FO^2 Capped :     134
+  Avg Fanin       :    1.85
+  Max Fanin       :       2
+  Avg Net Degree  :    2.46
+  Avg Gate Degree :    3.15
+  Net/Gate Ratio  :    1.40
+  Max Logic Depth :      14
+  Avg Logic Depth :    4.33
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== add_int16 ===
+  $_NAND_         :    15 x  4T =     60
+  $_NOR_          :    34 x  4T =    136
+  $_NOT_          :    14 x  2T =     28
+  $_XNOR_         :    15 x  8T =    120
+  $_XOR_          :    13 x  8T =    104
+  --------------------------------------
+  TOTAL           :            448 transistors
+  Gates           :      91
+  Nets            :     123
+  Avg Fanout      :    1.50
+  Max Fanout      :       2
+  Sum Fanout^2    :     306
+  Sum FO^2 Capped :     306
+  Avg Fanin       :    1.85
+  Max Fanin       :       2
+  Avg Net Degree  :    2.50
+  Avg Gate Degree :    3.19
+  Net/Gate Ratio  :    1.35
+  Max Logic Depth :      30
+  Avg Logic Depth :    8.15
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== add_int32 ===
+  $_NAND_         :    31 x  4T =    124
+  $_NOR_          :    78 x  4T =    312
+  $_NOT_          :    30 x  2T =     60
+  $_XNOR_         :    31 x  8T =    248
+  $_XOR_          :    23 x  8T =    184
+  --------------------------------------
+  TOTAL           :            928 transistors
+  Gates           :     193
+  Nets            :     257
+  Avg Fanout      :    1.51
+  Max Fanout      :       2
+  Sum Fanout^2    :     650
+  Sum FO^2 Capped :     650
+  Avg Fanin       :    1.84
+  Max Fanin       :       2
+  Avg Net Degree  :    2.51
+  Avg Gate Degree :    3.20
+  Net/Gate Ratio  :    1.33
+  Max Logic Depth :      62
+  Avg Logic Depth :   15.71
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== mul_int8 ===
+  $_NAND_         :   140 x  4T =    560
+  $_NOR_          :    91 x  4T =    364
+  $_NOT_          :    43 x  2T =     86
+  $_XNOR_         :    60 x  8T =    480
+  $_XOR_          :    53 x  8T =    424
+  --------------------------------------
+  TOTAL           :           1914 transistors
+  Gates           :     387
+  Nets            :     403
+  Avg Fanout      :    1.85
+  Max Fanout      :       8
+  Sum Fanout^2    :    2145
+  Sum FO^2 Capped :    2145
+  Avg Fanin       :    1.89
+  Max Fanin       :       2
+  Avg Net Degree  :    2.85
+  Avg Gate Degree :    3.49
+  Net/Gate Ratio  :    1.04
+  Max Logic Depth :      30
+  Avg Logic Depth :    6.79
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== mul_int8_truncated ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :    60 x  4T =    240
+  $_NOR_          :    31 x  4T =    124
+  $_NOT_          :    10 x  2T =     20
+  $_XNOR_         :    31 x  8T =    248
+  $_XOR_          :    23 x  8T =    184
+  --------------------------------------
+  TOTAL           :            822 transistors
+  Gates           :     156
+  Nets            :     172
+  Avg Fanout      :    1.81
+  Max Fanout      :       8
+  Sum Fanout^2    :     835
+  Sum FO^2 Capped :     835
+  Avg Fanin       :    1.94
+  Max Fanin       :       3
+  Avg Net Degree  :    2.81
+  Avg Gate Degree :    3.47
+  Net/Gate Ratio  :    1.10
+  Max Logic Depth :      15
+  Avg Logic Depth :    4.69
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== mul_int16 ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :   565 x  4T =   2260
+  $_NOR_          :   433 x  4T =   1732
+  $_NOT_          :   185 x  2T =    370
+  $_XNOR_         :   286 x  8T =   2288
+  $_XOR_          :   226 x  8T =   1808
+  --------------------------------------
+  TOTAL           :           8464 transistors
+  Gates           :    1696
+  Nets            :    1728
+  Avg Fanout      :    1.88
+  Max Fanout      :      16
+  Sum Fanout^2    :   13046
+  Sum FO^2 Capped :   13046
+  Avg Fanin       :    1.89
+  Max Fanin       :       3
+  Avg Net Degree  :    2.88
+  Avg Gate Degree :    3.50
+  Net/Gate Ratio  :    1.02
+  Max Logic Depth :      63
+  Avg Logic Depth :    8.34
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== mul_int16_truncated ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :   270 x  4T =   1080
+  $_NOR_          :   174 x  4T =    696
+  $_NOT_          :    67 x  2T =    134
+  $_XNOR_         :   139 x  8T =   1112
+  $_XOR_          :   108 x  8T =    864
+  --------------------------------------
+  TOTAL           :           3892 transistors
+  Gates           :     759
+  Nets            :     791
+  Avg Fanout      :    1.86
+  Max Fanout      :      16
+  Sum Fanout^2    :    5116
+  Sum FO^2 Capped :    5116
+  Avg Fanin       :    1.91
+  Max Fanin       :       3
+  Avg Net Degree  :    2.86
+  Avg Gate Degree :    3.49
+  Net/Gate Ratio  :    1.04
+  Max Logic Depth :      32
+  Avg Logic Depth :    6.76
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== mul_int32 ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :  2571 x  4T =  10284
+  $_NOR_          :  1562 x  4T =   6248
+  $_NOT_          :   880 x  2T =   1760
+  $_XNOR_         :  1322 x  8T =  10576
+  $_XOR_          :   774 x  8T =   6192
+  --------------------------------------
+  TOTAL           :          35066 transistors
+  Gates           :    7110
+  Nets            :    7174
+  Avg Fanout      :    1.87
+  Max Fanout      :      32
+  Sum Fanout^2    :   85443
+  Sum FO^2 Capped :   36415
+  Avg Fanin       :    1.88
+  Max Fanin       :       3
+  Avg Net Degree  :    2.87
+  Avg Gate Degree :    3.47
+  Net/Gate Ratio  :    1.01
+  Max Logic Depth :     123
+  Avg Logic Depth :    9.38
+  Buf Tree Inv    :     192
+  Buf Tree Tr     :     384
+
+=== mul_int32_truncated ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :  1258 x  4T =   5032
+  $_NOR_          :   688 x  4T =   2752
+  $_NOT_          :   401 x  2T =    802
+  $_XNOR_         :   672 x  8T =   5376
+  $_XOR_          :   360 x  8T =   2880
+  --------------------------------------
+  TOTAL           :          16848 transistors
+  Gates           :    3380
+  Nets            :    3444
+  Avg Fanout      :    1.86
+  Max Fanout      :      32
+  Sum Fanout^2    :   32302
+  Sum FO^2 Capped :   20545
+  Avg Fanin       :    1.88
+  Max Fanin       :       3
+  Avg Net Degree  :    2.86
+  Avg Gate Degree :    3.46
+  Net/Gate Ratio  :    1.02
+  Max Logic Depth :      63
+  Avg Logic Depth :    8.35
+  Buf Tree Inv    :      96
+  Buf Tree Tr     :     192
+
+=== drisa_1t1c_nor ===
+  $_DLATCH_P_     :     1 x  8T =      8
+  $_NOR_          :     1 x  4T =      4
+  --------------------------------------
+  TOTAL           :             12 transistors
+  Gates           :       2
+  Nets            :       4
+  Avg Fanout      :    1.25
+  Max Fanout      :       2
+  Sum Fanout^2    :       7
+  Sum FO^2 Capped :       7
+  Avg Fanin       :    2.00
+  Max Fanin       :       2
+  Avg Net Degree  :    2.25
+  Avg Gate Degree :    3.00
+  Net/Gate Ratio  :    2.00
+  Max Logic Depth :       2
+  Avg Logic Depth :    1.50
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== drisa_1t1c_mixed ===
+  $_DLATCH_P_     :     1 x  8T =      8
+  $_NAND_         :     3 x  4T =     12
+  $_NOR_          :     3 x  4T =     12
+  $_NOT_          :     2 x  2T =      4
+  $_XNOR_         :     1 x  8T =      8
+  --------------------------------------
+  TOTAL           :             44 transistors
+  Gates           :      10
+  Nets            :      14
+  Avg Fanout      :    1.36
+  Max Fanout      :       4
+  Sum Fanout^2    :      35
+  Sum FO^2 Capped :      35
+  Avg Fanin       :    1.80
+  Max Fanin       :       2
+  Avg Net Degree  :    2.36
+  Avg Gate Degree :    2.90
+  Net/Gate Ratio  :    1.40
+  Max Logic Depth :       6
+  Avg Logic Depth :    2.70
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== fulcrum_bitwise ===
+  $_NAND_         :    32 x  4T =    128
+  $_NOR_          :    32 x  4T =    128
+  $_NOT_          :    64 x  2T =    128
+  $_XOR_          :    32 x  8T =    256
+  --------------------------------------
+  TOTAL           :            640 transistors
+  Gates           :     160
+  Nets            :     224
+  Avg Fanout      :    1.85
+  Max Fanout      :       4
+  Sum Fanout^2    :    1049
+  Sum FO^2 Capped :    1049
+  Avg Fanin       :    1.60
+  Max Fanin       :       2
+  Avg Net Degree  :    2.85
+  Avg Gate Degree :    2.80
+  Net/Gate Ratio  :    1.40
+  Max Logic Depth :       2
+  Avg Logic Depth :    1.40
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== fulcrum_int_add32 ===
+  $_NAND_         :    67 x  4T =    268
+  $_NOR_          :    73 x  4T =    292
+  $_NOT_          :    45 x  2T =     90
+  $_XNOR_         :    39 x  8T =    312
+  $_XOR_          :    15 x  8T =    120
+  --------------------------------------
+  TOTAL           :           1082 transistors
+  Gates           :     239
+  Nets            :     303
+  Avg Fanout      :    1.54
+  Max Fanout      :       2
+  Sum Fanout^2    :     792
+  Sum FO^2 Capped :     792
+  Avg Fanin       :    1.81
+  Max Fanin       :       2
+  Avg Net Degree  :    2.54
+  Avg Gate Degree :    3.23
+  Net/Gate Ratio  :    1.27
+  Max Logic Depth :      63
+  Avg Logic Depth :   18.92
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== fulcrum_int_mul32 ===
+  $_MUX_          :     1 x  6T =      6
+  $_NAND_         :  1258 x  4T =   5032
+  $_NOR_          :   688 x  4T =   2752
+  $_NOT_          :   401 x  2T =    802
+  $_XNOR_         :   672 x  8T =   5376
+  $_XOR_          :   360 x  8T =   2880
+  --------------------------------------
+  TOTAL           :          16848 transistors
+  Gates           :    3380
+  Nets            :    3444
+  Avg Fanout      :    1.86
+  Max Fanout      :      32
+  Sum Fanout^2    :   32302
+  Sum FO^2 Capped :   20545
+  Avg Fanin       :    1.88
+  Max Fanin       :       3
+  Avg Net Degree  :    2.86
+  Avg Gate Degree :    3.46
+  Net/Gate Ratio  :    1.02
+  Max Logic Depth :      63
+  Avg Logic Depth :    8.35
+  Buf Tree Inv    :      96
+  Buf Tree Tr     :     192
+
+=== fulcrum_fp_add32 ===
+  $_DLATCH_N_     :    67 x  8T =    536
+  $_MUX_          :   383 x  6T =   2298
+  $_NAND_         :  1267 x  4T =   5068
+  $_NOR_          :  1151 x  4T =   4604
+  $_NOT_          :   377 x  2T =    754
+  $_XNOR_         :   100 x  8T =    800
+  $_XOR_          :    34 x  8T =    272
+  --------------------------------------
+  TOTAL           :          14332 transistors
+  Gates           :    3379
+  Nets            :    3441
+  Avg Fanout      :    1.97
+  Max Fanout      :      74
+  Sum Fanout^2    :   47428
+  Sum FO^2 Capped :   28688
+  Avg Fanin       :    1.99
+  Max Fanin       :       3
+  Avg Net Degree  :    2.97
+  Avg Gate Degree :    3.87
+  Net/Gate Ratio  :    1.02
+  Max Logic Depth :     337
+  Avg Logic Depth :   82.49
+  Buf Tree Inv    :      93
+  Buf Tree Tr     :     186
+
+=== fulcrum_fp_mul32 ===
+  $_DLATCH_N_     :    56 x  8T =    448
+  $_MUX_          :   164 x  6T =    984
+  $_NAND_         :  1433 x  4T =   5732
+  $_NOR_          :  1039 x  4T =   4156
+  $_NOT_          :   520 x  2T =   1040
+  $_XNOR_         :   730 x  8T =   5840
+  $_XOR_          :   471 x  8T =   3768
+  --------------------------------------
+  TOTAL           :          21968 transistors
+  Gates           :    4413
+  Nets            :    4458
+  Avg Fanout      :    1.91
+  Max Fanout      :      56
+  Sum Fanout^2    :   48850
+  Sum FO^2 Capped :   27741
+  Avg Fanin       :    1.92
+  Max Fanin       :       3
+  Avg Net Degree  :    2.91
+  Avg Gate Degree :    3.59
+  Net/Gate Ratio  :    1.01
+  Max Logic Depth :     109
+  Avg Logic Depth :   17.25
+  Buf Tree Inv    :     172
+  Buf Tree Tr     :     344
+
+=== fulcrum_regfile ===
+  $_DFFE_PP0P_    :   160 x 24T =   3840
+  $_NAND_         :   554 x  4T =   2216
+  $_NOR_          :   114 x  4T =    456
+  $_NOT_          :    73 x  2T =    146
+  --------------------------------------
+  TOTAL           :           6658 transistors
+  Gates           :     901
+  Nets            :    1137
+  Avg Fanout      :    1.94
+  Max Fanout      :     160
+  Sum Fanout^2    :   71263
+  Sum FO^2 Capped :    7123
+  Avg Fanin       :    2.27
+  Max Fanin       :       4
+  Avg Net Degree  :    2.94
+  Avg Gate Degree :    3.91
+  Net/Gate Ratio  :    1.26
+  Max Logic Depth :      10
+  Avg Logic Depth :    5.73
+  Buf Tree Inv    :      76
+  Buf Tree Tr     :     152
+
+=== aim_bf16_mul ===
+  $_MUX_          :    15 x  6T =     90
+  $_NAND_         :   180 x  4T =    720
+  $_NOR_          :   147 x  4T =    588
+  $_NOT_          :    69 x  2T =    138
+  $_XNOR_         :    88 x  8T =    704
+  $_XOR_          :    54 x  8T =    432
+  --------------------------------------
+  TOTAL           :           2672 transistors
+  Gates           :     553
+  Nets            :     585
+  Avg Fanout      :    1.84
+  Max Fanout      :      18
+  Sum Fanout^2    :    3363
+  Sum FO^2 Capped :    3295
+  Avg Fanin       :    1.90
+  Max Fanin       :       3
+  Avg Net Degree  :    2.84
+  Avg Gate Degree :    3.55
+  Net/Gate Ratio  :    1.06
+  Max Logic Depth :      50
+  Avg Logic Depth :   11.76
+  Buf Tree Inv    :       3
+  Buf Tree Tr     :       6
+
+=== aim_ex_cmp ===
+  $_MUX_          :   133 x  6T =    798
+  $_NAND_         :   358 x  4T =   1432
+  $_NOR_          :   306 x  4T =   1224
+  $_NOT_          :   190 x  2T =    380
+  $_XNOR_         :    77 x  8T =    616
+  $_XOR_          :    16 x  8T =    128
+  --------------------------------------
+  TOTAL           :           4578 transistors
+  Gates           :    1080
+  Nets            :    1224
+  Avg Fanout      :    1.73
+  Max Fanout      :      12
+  Sum Fanout^2    :    5540
+  Sum FO^2 Capped :    5540
+  Avg Fanin       :    1.95
+  Max Fanin       :       3
+  Avg Net Degree  :    2.73
+  Avg Gate Degree :    3.51
+  Net/Gate Ratio  :    1.13
+  Max Logic Depth :     152
+  Avg Logic Depth :   65.15
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== aim_ma_shifter ===
+  $_MUX_          :    49 x  6T =    294
+  $_NAND_         :   103 x  4T =    412
+  $_NOR_          :    85 x  4T =    340
+  $_NOT_          :    45 x  2T =     90
+  $_XNOR_         :    37 x  8T =    296
+  $_XOR_          :     5 x  8T =     40
+  --------------------------------------
+  TOTAL           :           1472 transistors
+  Gates           :     324
+  Nets            :     358
+  Avg Fanout      :    1.89
+  Max Fanout      :      22
+  Sum Fanout^2    :    2722
+  Sum FO^2 Capped :    2494
+  Avg Fanin       :    2.01
+  Max Fanin       :       3
+  Avg Net Degree  :    2.89
+  Avg Gate Degree :    3.82
+  Net/Gate Ratio  :    1.10
+  Max Logic Depth :      47
+  Avg Logic Depth :   20.19
+  Buf Tree Inv    :       3
+  Buf Tree Tr     :       6
+
+=== aim_adder_tree ===
+  $_NAND_         :   412 x  4T =   1648
+  $_NOR_          :   849 x  4T =   3396
+  $_NOT_          :   371 x  2T =    742
+  $_XNOR_         :   314 x  8T =   2512
+  $_XOR_          :   386 x  8T =   3088
+  --------------------------------------
+  TOTAL           :          11386 transistors
+  Gates           :    2332
+  Nets            :    2716
+  Avg Fanout      :    1.59
+  Max Fanout      :       3
+  Sum Fanout^2    :    7731
+  Sum FO^2 Capped :    7731
+  Avg Fanin       :    1.84
+  Max Fanin       :       2
+  Avg Net Degree  :    2.59
+  Avg Gate Degree :    3.33
+  Net/Gate Ratio  :    1.16
+  Max Logic Depth :      59
+  Avg Logic Depth :   19.14
+  Buf Tree Inv    :       0
+  Buf Tree Tr     :       0
+
+=== aim_accumulator ===
+  $_MUX_          :    92 x  6T =    552
+  $_NAND_         :   229 x  4T =    916
+  $_NOR_          :   283 x  4T =   1132
+  $_NOT_          :    97 x  2T =    194
+  $_XNOR_         :    79 x  8T =    632
+  $_XOR_          :    17 x  8T =    136
+  --------------------------------------
+  TOTAL           :           3562 transistors
+  Gates           :     797
+  Nets            :     834
+  Avg Fanout      :    1.94
+  Max Fanout      :      26
+  Sum Fanout^2    :    7781
+  Sum FO^2 Capped :    6020
+  Avg Fanin       :    1.99
+  Max Fanin       :       3
+  Avg Net Degree  :    2.94
+  Avg Gate Degree :    3.89
+  Net/Gate Ratio  :    1.05
+  Max Logic Depth :      87
+  Avg Logic Depth :   46.29
+  Buf Tree Inv    :      15
+  Buf Tree Tr     :      30
+
+=== aim_global_buffer ===
+  $_DFFE_PP_      :   520 x 18T =   9360
+  $_MUX_          :   251 x  6T =   1506
+  $_NAND_         :   338 x  4T =   1352
+  $_NOR_          :   972 x  4T =   3888
+  $_NOT_          :   182 x  2T =    364
+  --------------------------------------
+  TOTAL           :          16470 transistors
+  Gates           :    2263
+  Nets            :    2280
+  Avg Fanout      :    2.25
+  Max Fanout      :     520
+  Sum Fanout^2    :  504893
+  Sum FO^2 Capped :   11531
+  Avg Fanin       :    2.26
+  Max Fanin       :       3
+  Avg Net Degree  :    3.25
+  Avg Gate Degree :    4.03
+  Net/Gate Ratio  :    1.01
+  Max Logic Depth :      19
+  Avg Logic Depth :    6.88
+  Buf Tree Inv    :     219
+  Buf Tree Tr     :     438
