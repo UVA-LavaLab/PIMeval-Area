@@ -14,12 +14,16 @@ calibration/
 │   ├── result_area_1GHz.txt
 │   ├── result_area_1p25GHz.txt
 │   └── result_area_1p5GHz.txt
+├── icc2_area/                ICC2 minimum routable area sweep results
+│   ├── sweep_results_add_int32.csv
+│   └── sweep_results_bf16_mul.csv
 ├── yosys_features/           Yosys-derived features (transistor counts, fanout)
 │   ├── yosys_analysis.log
 │   └── yosys_analysis_report.log
 ├── figures/                  Generated plots (not checked in)
 ├── fit_area_model.py         Fit gate + interconnect regression at one frequency
 ├── fit_freq_scaling.py       Sweep all frequencies, compare slopes and R^2
+├── plot_icc2_area.py         Plot ICC2 min routable area vs metal layers
 ├── run_all.sh                Run full calibration pipeline
 └── README.md
 ```
@@ -30,6 +34,10 @@ calibration/
   0.5–1.5 GHz (5 points). Each file contains per-module area breakdown
   (Combinational, Noncombinational, Net_Interconnect, Total).
   Higher frequencies (1.75, 2.0 GHz) are excluded due to timing violations.
+
+- **ICC2 area results**: Synopsys ICC2 place-and-route at 14nm, 1 GHz. Each CSV
+  contains minimum routable area sweeps across metal layers (M3–M9) and aspect
+  ratios (1:1, 2:1, 4:1) for `add_int32` and `bf16_mul`.
 
 - **Yosys features**: Snapshot of `yosys_analysis.log` from the main build flow
   (`make analyze-yosys`). Contains per-module transistor counts and netlist
@@ -63,6 +71,9 @@ python3 fit_area_model.py --dc dc_area/result_area_0p75GHz.txt
 
 # Frequency sweep with max freq filter
 python3 fit_freq_scaling.py --max-freq 1.5
+
+# ICC2 area plot
+python3 plot_icc2_area.py
 ```
 
 Output figures are saved to `figures/`.
