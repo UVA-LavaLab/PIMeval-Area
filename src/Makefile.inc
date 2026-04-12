@@ -67,7 +67,7 @@ PIM_ANALYSES := \
     cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,full \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,half \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,half \
-    cacti_DDR4_4Gb_AiM,pim_AiM,1 \
+    cacti_DDR4_4Gb_AiM,pim_AiM_original,1 \
     cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,$(PIM_SALP) \

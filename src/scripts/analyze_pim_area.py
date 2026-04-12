@@ -273,6 +273,10 @@ class PimAreaModel:
         # Yosys data cache
         self.yosys_transistor_counts = {}
         self.yosys_fo2_capped = {}
+        self.yosys_seq_transistors = {}
+
+        # PIM architecture parameters
+        self.peripheral_tech_nm = None
 
         # Linear model parameters (from model config)
         self.has_linear_model = False
@@ -412,6 +416,9 @@ class PimAreaModel:
             elif cur and line.startswith('Sum FO^2 Capped'):
                 val = line.split(':')[-1].strip()
                 self.yosys_fo2_capped[cur] = int(val)
+            elif cur and line.startswith('Seq Transistors'):
+                val = line.split(':')[-1].strip()
+                self.yosys_seq_transistors[cur] = int(val)
 
     def read_pim_spec(self):
         """Read PIM architecture specification from config file."""
@@ -426,6 +433,8 @@ class PimAreaModel:
                 self.pim_name = config.get(section, 'name', fallback='Unknown')
                 if config.has_option(section, 'memory_cell_F2'):
                     self.pim_memory_cell_F2 = config.getfloat(section, 'memory_cell_F2')
+                if config.has_option(section, 'peripheral_tech_nm'):
+                    self.peripheral_tech_nm = config.getint(section, 'peripheral_tech_nm')
             elif section.startswith('component:'):
                 name = section.split(':', 1)[1]
                 comp_type = config.get(section, 'type', fallback='unknown')
@@ -436,6 +445,10 @@ class PimAreaModel:
                     'num_transistors': 0,
                 }
 
+                if config.has_option(section, 'sram_based_reg_file'):
+                    component['sram_based_reg_file'] = config.getboolean(
+                        section, 'sram_based_reg_file')
+
                 if config.has_option(section, 'rtl_module'):
                     rtl_module = config.get(section, 'rtl_module')
                     if rtl_module in self.yosys_transistor_counts:
@@ -443,6 +456,8 @@ class PimAreaModel:
                         component['rtl_module'] = rtl_module
                         if rtl_module in self.yosys_fo2_capped:
                             component['fo2_capped'] = self.yosys_fo2_capped[rtl_module]
+                        if rtl_module in self.yosys_seq_transistors:
+                            component['seq_transistors'] = self.yosys_seq_transistors[rtl_module]
                     else:
                         print(f"Warning: RTL module '{rtl_module}' not found in Yosys results",
                               file=sys.stderr)
@@ -721,12 +736,27 @@ class PimAreaModel:
                           and comp_type not in ('row_specific', 'column_specific')
                           and 'fo2_capped' in comp)
 
+            use_sram_regfile = (use_linear
+                                and comp.get('sram_based_reg_file')
+                                and comp.get('seq_transistors', 0) > 0)
+
             if comp_type in ('row_specific', 'column_specific'):
                 tr_area = tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
                 result.area_um2 = num_features * num_tr * tr_area
                 result.area_model = 'flat'
+            elif use_sram_regfile:
+                seq_tr = comp['seq_transistors']
+                comb_tr = num_tr - seq_tr
+                target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
+                tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
+                seq_area = seq_tr * tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
+                gate_area = self.gate_slope * comb_tr * tech_scale
+                inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
+                comb_area = self.pnr_multiplier * (gate_area + inter_area)
+                result.area_um2 = num_features * (seq_area + comb_area)
+                result.area_model = 'linear+sram'
             elif use_linear:
-                target_tech_nm = self.dram['tech_size_nm']
+                target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
                 tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
                 gate_area = self.gate_slope * num_tr * tech_scale
                 inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
@@ -742,7 +772,12 @@ class PimAreaModel:
                                       if subarray_area > 0 else 0)
 
             # Source annotation
-            model_tag = ' [linear]' if use_linear else ''
+            if use_sram_regfile:
+                model_tag = ' [linear+sram]'
+            elif use_linear:
+                model_tag = ' [linear]'
+            else:
+                model_tag = ''
             if result.rtl_module:
                 cpf = comp.get('num_columns_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
@@ -806,6 +841,8 @@ class PimAreaModel:
         else:
             lines.append(f"  SALP:                      {self.salp}")
         lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
+        if self.peripheral_tech_nm:
+            lines.append(f"  Peripheral Tech:           {self.peripheral_tech_nm} nm")
         if self.has_linear_model:
             lines.append(f"  Area Model:                {os.path.basename(self.model_config_path)}")
             lines.append(f"    Linear: gate={self.gate_slope:.6f} inter={self.inter_slope:.6f} "

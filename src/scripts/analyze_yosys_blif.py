@@ -473,8 +473,11 @@ def analyze_module(build_dir):
         for cell, count in sorted(unknown):
             lines.append(f"  {cell:16s}: {count:5d} x  ?T = ?")
 
+    seq_tr = sum(details[c][2] for c in seq_cells)
+
     lines.append(f"  {'-' * 38}")
     lines.append(f"  {'TOTAL':16s}: {total:14d} transistors")
+    lines.append(f"  {'Seq Transistors':16s}: {seq_tr:14d}")
 
     if unassigned or unknown:
         lines.append(f"  {'':16s}  (incomplete - see above)")
