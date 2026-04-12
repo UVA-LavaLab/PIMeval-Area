@@ -47,10 +47,10 @@ YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 # =============================================================================
 # Phony Targets
 # =============================================================================
-.PHONY: all cacti yosys analyze analyze-cacti analyze-yosys analyze-pim analyze-pim-single clean clean-cacti clean-yosys clean-analysis help
+.PHONY: all cacti yosys analyze analyze-cacti analyze-yosys analyze-sram analyze-pim analyze-pim-single clean clean-cacti clean-yosys clean-analysis help
 
 # Default: run everything
-all: cacti yosys analyze analyze-pim
+all: cacti yosys analyze analyze-sram analyze-pim
 
 help:
 	@echo "PIM Area Model Makefile"
@@ -60,6 +60,7 @@ help:
 	@echo "  make cacti        - Run CACTI on all configs"
 	@echo "  make yosys        - Run Yosys synthesis on all RTL modules"
 	@echo "  make analyze      - Run CACTI and Yosys analysis scripts"
+	@echo "  make analyze-sram - Compare SRAM area across port configurations"
 	@echo "  make analyze-pim  - Run all predefined PIM area analyses"
 	@echo "  make clean        - Remove all generated files"
 	@echo ""
@@ -127,6 +128,17 @@ analyze-yosys: $(YOSYS_BLIFS)
 	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@python3 $(SCRIPTS_DIR)/analyze_yosys_blif.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(YOSYS_ANALYSIS_LOG)
 	@echo "  Results: $(YOSYS_ANALYSIS_LOG)"
+
+# SRAM area analysis (compare port configurations)
+SRAM_CONFIGS := cacti_SRAM_1Mb_1RW cacti_SRAM_1Mb_2R1W
+SRAM_LOGS    := $(foreach c,$(SRAM_CONFIGS),$(CACTI_OUT_DIR)/$(c).log)
+SRAM_REPORT  := $(ANALYSIS_OUT_DIR)/sram_area_report.log
+
+analyze-sram: $(SRAM_LOGS)
+	@echo "=== SRAM Area Analysis ==="
+	@mkdir -p $(ANALYSIS_OUT_DIR)
+	@python3 $(SCRIPTS_DIR)/analyze_sram_area.py $(SRAM_LOGS) -o $(SRAM_REPORT)
+	@echo "  Report: $(SRAM_REPORT)"
 
 # PIM area analysis (requires CACTI and Yosys results)
 # Usage:

@@ -745,6 +745,10 @@ class PimAreaModel:
                 result.area_um2 = num_features * num_tr * tr_area
                 result.area_model = 'flat'
             elif use_sram_regfile:
+                # Model sequential logic (flip-flops) at tier-1 density.
+                # One flip-flop (12T) at tier-1 ≈ 12 × ~47 F² ≈ 564 F²/bit,
+                # which aligns with CACTI 1Mb SRAM 2R1W area (~548 F²/bit).
+                # Please see analyze_sram_area.py for more details.
                 seq_tr = comp['seq_transistors']
                 comb_tr = num_tr - seq_tr
                 target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
