@@ -77,6 +77,7 @@ def parse_results(path):
 GROUP_TITLES = {
     'original': 'Original Paper Reproduction',
     'unified': 'Unified Baseline (DDR4 8Gb)',
+    'salp_sweep': 'SALP Sensitivity Sweep (DDR4 8Gb)',
 }
 
 

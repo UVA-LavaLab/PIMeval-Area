@@ -88,3 +88,8 @@ PIM_ANALYSES_UNIFIED := \
     cacti_DDR4_8Gb_x16_3200,pim_BankLevel_int,1 \
     cacti_DDR4_8Gb_x16_3200,pim_AiM,1 \
 
+# SALP Sensitivity Sweep (DDR4 8Gb, SALP = 1, 2, 4, 8, 16, 32)
+SALP_SWEEP_VALUES := 1 2 4 8 16 32
+SALP_SWEEP_PIMS   := pim_DRISA_1T1C_mixed pim_Fulcrum_int pim_AiM
+PIM_ANALYSES_SALP_SWEEP := $(foreach p,$(SALP_SWEEP_PIMS),$(foreach s,$(SALP_SWEEP_VALUES),cacti_DDR4_8Gb_x16_3200,$(p),$(s)))
+

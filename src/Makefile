@@ -175,6 +175,7 @@ analyze-pim: analyze-cacti analyze-yosys
 	@rm -f $(PIM_AREA_RESULTS)
 	$(call run_pim_group,$(PIM_ANALYSES_ORIGINAL),original)
 	$(call run_pim_group,$(PIM_ANALYSES_UNIFIED),unified)
+	$(call run_pim_group,$(PIM_ANALYSES_SALP_SWEEP),salp_sweep)
 	@python3 $(SCRIPTS_DIR)/generate_pim_report.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
 	@echo "  Results: $(PIM_AREA_RESULTS)"
 	@echo "  Report:  $(PIM_AREA_REPORT)"
