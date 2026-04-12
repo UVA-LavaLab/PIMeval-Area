@@ -25,6 +25,7 @@ RTL_MODULES := \
     common/mul_int32_truncated \
     drisa/drisa_1t1c_nor \
     drisa/drisa_1t1c_mixed \
+    dram_ap/dram_ap_4reg \
     fulcrum/fulcrum_bitwise \
     fulcrum/fulcrum_int_add32 \
     fulcrum/fulcrum_int_mul32 \
@@ -68,6 +69,9 @@ PIM_ANALYSES_ORIGINAL := \
     cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_adder,full \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,half \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,half \
+    cacti_DDR4_8Gb_PIMbench,pim_DRAM_AP_4reg,half \
+    cacti_DDR4_8Gb_PIMbench,pim_Fulcrum_int,half \
+    cacti_DDR4_8Gb_PIMbench,pim_BankLevel_int,1 \
     cacti_DDR4_4Gb_AiM,pim_AiM_original,1 \
 
 # Unified Baseline (DDR4 8Gb)
@@ -78,7 +82,9 @@ PIM_ANALYSES_UNIFIED := \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_mixed,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_adder,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_DRAM_AP_4reg,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,$(PIM_SALP) \
+    cacti_DDR4_8Gb_x16_3200,pim_BankLevel_int,1 \
     cacti_DDR4_8Gb_x16_3200,pim_AiM,1 \
 
