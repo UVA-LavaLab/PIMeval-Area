@@ -137,15 +137,15 @@ analyze-yosys: $(YOSYS_BLIFS)
 PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
 PIM_AREA_REPORT  := $(ANALYSIS_OUT_DIR)/pim_area_report.log
 
-analyze-pim: analyze-cacti analyze-yosys
-	@echo "=== PIM Area Analysis ==="
-	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@rm -f $(PIM_AREA_RESULTS)
-	@for cfg in $(PIM_ANALYSES); do \
+# Helper macro: run a group of PIM analyses
+# $(1) = list of DRAM,PIM,SALP entries, $(2) = group tag
+define run_pim_group
+	@echo "# GROUP: $(2)" >> $(PIM_AREA_RESULTS)
+	@for cfg in $(1); do \
 		dram=$$(echo $$cfg | cut -d',' -f1); \
 		pim=$$(echo $$cfg | cut -d',' -f2); \
 		salp=$$(echo $$cfg | cut -d',' -f3); \
-		echo "  -> $$pim ($$dram, SALP=$$salp)"; \
+		echo "  -> $$pim ($$dram, SALP=$$salp) [$(2)]"; \
 		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
 			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
@@ -155,6 +155,14 @@ analyze-pim: analyze-cacti analyze-yosys
 			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS) 2>&1; \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
+endef
+
+analyze-pim: analyze-cacti analyze-yosys
+	@echo "=== PIM Area Analysis ==="
+	@mkdir -p $(ANALYSIS_OUT_DIR)
+	@rm -f $(PIM_AREA_RESULTS)
+	$(call run_pim_group,$(PIM_ANALYSES_ORIGINAL),original)
+	$(call run_pim_group,$(PIM_ANALYSES_UNIFIED),unified)
 	@python3 $(SCRIPTS_DIR)/generate_pim_report.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
 	@echo "  Results: $(PIM_AREA_RESULTS)"
 	@echo "  Report:  $(PIM_AREA_REPORT)"

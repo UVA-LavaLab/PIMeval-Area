@@ -24,41 +24,46 @@ def parse_results(path):
         content = f.read()
 
     entries = []
-    blocks = re.split(r'={50,}', content)
-
     cur = None
-    for block in blocks:
-        title_m = re.search(r'PIM Area Analysis:\s*(.+)', block)
+    current_group = ''
+
+    for line in content.splitlines():
+        gm = re.match(r'#\s*GROUP:\s*(\S+)', line)
+        if gm:
+            current_group = gm.group(1)
+            continue
+
+        title_m = re.search(r'PIM Area Analysis:\s*(.+)', line)
         if title_m:
-            cur = {'name': title_m.group(1).strip()}
+            cur = {'name': title_m.group(1).strip(), 'group': current_group}
             continue
 
         if cur is None:
             continue
 
-        dram_m = re.search(r'DRAM Spec:\s+(\S+)', block)
+        dram_m = re.search(r'DRAM Spec:\s+(\S+)', line)
         if dram_m:
             cur['dram'] = dram_m.group(1).replace('.json', '')
 
-        pim_m = re.search(r'PIM Spec:\s+(\S+)', block)
+        pim_m = re.search(r'PIM Spec:\s+(\S+)', line)
         if pim_m:
             cur['pim'] = pim_m.group(1).replace('.cfg', '')
 
-        salp_m = re.search(r'SALP:\s+(.+)', block)
+        salp_m = re.search(r'SALP:\s+(.+)', line)
         if salp_m:
             cur['salp'] = salp_m.group(1).strip()
 
-        model_m = re.search(r'Area Model:\s+(\S+)', block)
+        model_m = re.search(r'Area Model:\s+(\S+)', line)
         if model_m:
             cur['model'] = model_m.group(1).replace('.cfg', '')
 
-        tech_m = re.search(r'Technology Node:\s+(\d+)\s+nm', block)
+        tech_m = re.search(r'Technology Node:\s+(\d+)\s+nm', line)
         if tech_m:
             cur.setdefault('tech_nm', tech_m.group(1))
 
         for level in ('Subarray', 'Bank', 'Die'):
             pat = rf'{level}\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)'
-            m = re.search(pat, block)
+            m = re.search(pat, line)
             if m:
                 cur[f'{level.lower()}_pct'] = float(m.group(4))
 
@@ -69,15 +74,15 @@ def parse_results(path):
     return entries
 
 
-def format_report(entries):
-    """Format entries into a summary report table."""
-    models = sorted(set(e.get('model', '?') for e in entries))
-    lines = []
-    lines.append("PIM Area Analysis Summary Report")
-    lines.append(f"Area Model: {', '.join(models)}")
-    lines.append("=" * 120)
-    lines.append("")
+GROUP_TITLES = {
+    'original': 'Original Paper Reproduction',
+    'unified': 'Unified Baseline (DDR4 8Gb)',
+}
 
+
+def format_table(entries):
+    """Format a list of entries as a table."""
+    lines = []
     hdr = (f"  {'PIM Architecture':<28s}"
            f" {'DRAM Config':<32s}"
            f" {'SALP':>8s}"
@@ -103,6 +108,44 @@ def format_report(entries):
                      f"   {die_pct:>8.4f}")
 
     lines.append("  " + "-" * 116)
+    return lines
+
+
+def format_report(entries):
+    """Format entries into a summary report table, grouped by group tag."""
+    models = sorted(set(e.get('model', '?') for e in entries))
+    lines = []
+    lines.append("PIM Area Analysis Summary Report")
+    lines.append(f"Area Model: {', '.join(models)}")
+    lines.append("=" * 120)
+
+    groups = []
+    seen = set()
+    for e in entries:
+        g = e.get('group', '')
+        if g and g not in seen:
+            groups.append(g)
+            seen.add(g)
+
+    if not groups:
+        lines.append("")
+        lines += format_table(entries)
+        lines.append("")
+        return '\n'.join(lines)
+
+    for g in groups:
+        group_entries = [e for e in entries if e.get('group') == g]
+        title = GROUP_TITLES.get(g, g)
+        lines.append("")
+        lines.append(f"--- {title} ---")
+        lines += format_table(group_entries)
+
+    ungrouped = [e for e in entries if not e.get('group')]
+    if ungrouped:
+        lines.append("")
+        lines.append("--- Other ---")
+        lines += format_table(ungrouped)
+
     lines.append("")
     return '\n'.join(lines)
 

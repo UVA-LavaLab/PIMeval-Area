@@ -59,8 +59,9 @@ MEM_CELL_FF ?= 6
 # - DRAM_CONFIG: CACTI config name (without .cfg extension)
 # - PIM_CONFIG: PIM architecture config name (without .cfg extension)
 # - SALP: Uses $(PIM_SALP) variable defined above
-PIM_ANALYSES := \
-    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
+
+# Original Paper Reproduction (each paper's own DRAM config)
+PIM_ANALYSES_ORIGINAL := \
     cacti_DDR4_1Gb_ReDRAM,pim_ReDRAM,full \
     cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_nor,full \
     cacti_DDR4_4Gb_DRISA_1T1C,pim_DRISA_1T1C_mixed,full \
@@ -68,6 +69,10 @@ PIM_ANALYSES := \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int,half \
     cacti_DDR4_8Gb_Fulcrum,pim_Fulcrum_int_fp,half \
     cacti_DDR4_4Gb_AiM,pim_AiM_original,1 \
+
+# Unified Baseline (DDR4 8Gb)
+PIM_ANALYSES_UNIFIED := \
+    cacti_DDR4_8Gb_x16_3200,pim_arch_baseline,1 \
     cacti_DDR4_8Gb_x16_3200,pim_ReDRAM,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_FlexiDRAM,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_DRISA_1T1C_nor,$(PIM_SALP) \
