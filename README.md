@@ -8,7 +8,7 @@ This repository provides a lightweight yet effective DRAM Processing-in-Memory (
 - Enabling fair comparisons across different PIM architectures on a common DRAM baseline
 - Helping identify mismatches and inconsistencies in prior published results
 
-The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts via Yosys synthesis and gate-level analysis. Area overhead is then calculated using the ratio between logic transistor area and 1T1C memory cell area, combined with DRAM dimensions from CACTI. The model supports configurable subarray-level parallelism (SALP) and technology-specific area scaling factors.
+The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts and netlist complexity features via Yosys synthesis. A data-driven linear regression model, calibrated against Synopsys DC synthesis and ICC2 place-and-route results, predicts circuit area in F^2 from two Yosys-derived features: transistor count and route complexity (sum of fanout capped at 16, squared). Area overhead is then calculated using DRAM dimensions from CACTI. The model supports configurable subarray-level parallelism (SALP), optimistic/pessimistic estimation modes, and multi-technology-node scaling.
 
 ## Analysis Flow
 
@@ -23,22 +23,24 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
   results_cacti/*.log                   results_yosys/*/*/yosys.log
         |                                      |
         v                                      v
-  [analyze_cacti_results.py]         [analyze_yosys_stats.py]
+  [analyze_cacti_results.py]         [analyze_yosys_blif.py]
         |                                      |
         v                                      v
-  results_analysis/*.json             results_analysis/transistor_results.log
+  results_analysis/*.json             results_analysis/yosys_analysis.log
         |                                      |
         +----------------+   +-----------------+
                          |   |
                          v   v
               +---------------------------+
-              |   analyze_pim_area.py     |
-              |   + PIM arch config       |
-              |   + SALP parameter        |
+              |   analyze_pim_area.py      |
+              |   + PIM arch config        |
+              |   + Area model config      |
+              |   + SALP parameter         |
               +---------------------------+
                          |
                          v
               results_analysis/pim_area_results.log
+              results_analysis/pim_area_report.log
 ```
 
 ## Supported PIM Architectures
@@ -46,9 +48,11 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
 | Architecture | Type | Components | Reference |
 |--------------|------|------------|-----------|
 | ReDRAM       | Analog | VTC-SA | [ICCAD'19](https://doi.org/10.1109/ICCAD45719.2019.8942101) |
-| FlexiDRAM    | Analog | VTC-SA | [ASPLOS'23](https://doi.org/10.1145/3575693.3575748) |
-| DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
+| FlexiDRAM    | Analog | VTC-SA | [ISLPED'22](https://doi.org/10.1145/3531437.3539721) |
+| DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter + latch | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
+| DRAM-AP      | Digital | 4-register bit-serial logic unit | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
+| BankLevel    | Digital | 64-bit SIMD INT ALU (bank-level) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | AiM          | Digital | BF16 MAC pipeline, global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
 
 ## How to Use
@@ -83,24 +87,25 @@ cd ..
 Run the analysis:
 ```bash
 cd src/
-make              # Run all: CACTI, Yosys, and analysis
+make              # Run all: CACTI, Yosys, analysis, SRAM, and PIM area
 make help         # Show all available targets and parameters
 ```
 
 ### Individual Targets
 
 ```bash
-make cacti        # Run CACTI on all configs
-make yosys        # Run Yosys synthesis on all RTL modules
-make analyze      # Run CACTI and Yosys analysis scripts
-make analyze-pim  # Run all predefined PIM area analyses
-make clean        # Remove all generated files
+make cacti          # Run CACTI on all configs
+make yosys          # Run Yosys synthesis on all RTL modules
+make analyze        # Run CACTI and Yosys analysis scripts
+make analyze-sram   # Compare SRAM area across port configurations
+make analyze-pim    # Run all predefined PIM area analyses
+make clean          # Remove all generated files
 ```
 
 ### Single PIM Analysis
 
 ```bash
-make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_arch_baseline SALP=32
+make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 ```
 
 ### Key Parameters
@@ -108,59 +113,22 @@ make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_arch_baseline SALP=
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
-| `PIM_SA_TR_AREA_FACTOR` | Area multiplier for row/column transistors | `1.0` |
-| `PIM_STD_TR_AREA_FACTOR` | Area multiplier for standard cell transistors | `6.0` |
+| `MODEL_CONFIG` | Area model config file (optimistic or pessimistic) | `configs_model/area_model_optimistic.cfg` |
 | `MEM_CELL_FF` | 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
 Example with custom parameters:
 ```bash
-make analyze-pim PIM_SALP=full PIM_SA_TR_AREA_FACTOR=2.0
+make analyze-pim MODEL_CONFIG=configs_model/area_model_pessimistic.cfg PIM_SALP=full
 ```
 
-## Area Overhead Results
+### Area Model Configurations
 
-### DRISA 1T1C Variants (4Gb, 256-row x 8192-column subarray, SALP=256 full)
+Two pre-calibrated model configurations are provided:
 
-| Config | Subarray Overhead | Die Overhead |
-|--------|-------------------|---------------|
-| DRISA 1T1C-nor | 25.34% | 20.92% |
-| DRISA 1T1C-mixed | 68.02% | 56.15% |
-| DRISA 1T1C-adder | 48.01% | 39.63% |
-
-### Fulcrum Variants (8Gb HBM, 512-row x 8192-column subarray, SALP=16 half)
-
-| Config | Subarray Overhead | Die Overhead |
-|--------|-------------------|---------------|
-| Fulcrum INT | 93.37% | 37.02% |
-| Fulcrum INT/FP | 174.42% | 69.16% |
-
-### ReDRAM (1Gb, 1024-row x 1024-column subarray, SALP=4 full)
-
-| Config | Subarray Overhead | Die Overhead |
-|--------|-------------------|---------------|
-| ReDRAM | 7.09% | 6.16% |
-
-### AiM (4Gb, 1024-row x 8192-column subarray, SALP=1)
-
-| Config | Subarray Overhead | Die Overhead |
-|--------|-------------------|---------------|
-| AiM | 4.39% | 3.43% |
-
-### Cross-Architecture Comparison (DDR4 8Gb x16 3200, SALP=half)
-
-Normalized comparison on a common 8Gb DDR4 baseline (1024-row x 16384-column subarray):
-
-| PIM Architecture | Subarray Overhead | Die Overhead |
-|------------------|-------------------|---------------|
-| Baseline (no PIM) | 0.00% | 0.00% |
-| ReDRAM | 14.31% | 5.50% |
-| FlexiDRAM | 7.63% | 2.93% |
-| DRISA 1T1C-nor | 9.07% | 3.48% |
-| DRISA 1T1C-mixed | 24.33% | 9.34% |
-| DRISA 1T1C-adder | 17.18% | 6.59% |
-| Fulcrum INT | 37.80% | 14.51% |
-| Fulcrum INT/FP | 61.29% | 23.53% |
-| AiM | 1.18% | 0.91% |
+| Config | Gate Slope | Interconnect Slope | P&R Multiplier | Description |
+|--------|-----------|-------------------|----------------|-------------|
+| `area_model_optimistic.cfg` | 0.133 | 0.140 | 1.0x | Based on 0.5 GHz synthesis |
+| `area_model_pessimistic.cfg` | 0.158 | 0.151 | 1.5x | Based on 1 GHz synthesis + P&R overhead |
 
 ## Source Code Organization
 
@@ -168,16 +136,30 @@ Normalized comparison on a common 8Gb DDR4 baseline (1024-row x 16384-column sub
 src/
   Makefile              # Main build script
   Makefile.inc          # Configuration lists (RTL modules, PIM analyses)
-  configs_cacti/        # CACTI configuration files
+  configs_cacti/        # CACTI configuration files for DRAM and SRAM
+  configs_model/        # Area model parameter configs (optimistic/pessimistic)
   configs_pim_arch/     # PIM architecture configuration files
   pim_rtl/              # Verilog RTL modules for PIM components
+    common/             #   Shared modules (add/mul int8/16/32, DFF, latch)
+    aim/                #   AiM-specific modules
+    drisa/              #   DRISA-specific modules
+    dram_ap/            #   DRAM-AP logic unit
+    fulcrum/            #   Fulcrum-specific modules
   scripts/              # Python analysis scripts
-    analyze_cacti_results.py   # Parse CACTI output
-    analyze_yosys_stats.py     # Count transistors from Yosys
-    analyze_pim_area.py        # Calculate PIM area overhead
-  results_cacti/        # Raw CACTI output logs
-  results_yosys/        # Raw Yosys synthesis logs
-  results_analysis/     # Analysis results (JSON, transistor counts, PIM area)
+    analyze_cacti_results.py   # Parse CACTI output to JSON
+    analyze_yosys_blif.py      # Extract transistor counts and netlist features
+    analyze_pim_area.py        # Calculate PIM area overhead (main script)
+    analyze_sram_area.py       # Compare SRAM area across port configs
+    generate_pim_report.py     # Generate summary report table
+  calibration/          # Frozen calibration data and scripts
+    dc_area/            #   DC synthesis area results (0.25-1.5 GHz sweeps)
+    icc2_area/          #   ICC2 place-and-route area results
+    fit_area_model.py   #   Linear regression fitting script
+    fit_freq_scaling.py #   Frequency scaling analysis script
+    plot_icc2_area.py   #   ICC2 area visualization script
+  results_cacti/        # Generated CACTI output logs
+  results_yosys/        # Generated Yosys synthesis logs and BLIF files
+  results_analysis/     # Analysis results (JSON, Yosys features, PIM area)
 ```
 
 ## Contact

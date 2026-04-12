@@ -3,11 +3,13 @@
 # Date: 02/15/2026
 #
 # Usage:
-#   make           - Run all: CACTI, Yosys, and analysis
-#   make cacti     - Run CACTI on all configs
-#   make yosys     - Run Yosys synthesis on all RTL modules
-#   make analyze   - Run analysis scripts on results
-#   make clean     - Remove all generated files
+#   make              - Run all: CACTI, Yosys, analysis, SRAM, and PIM area
+#   make cacti        - Run CACTI on all configs
+#   make yosys        - Run Yosys synthesis on all RTL modules
+#   make analyze      - Run CACTI and Yosys analysis scripts
+#   make analyze-sram - Compare SRAM area across port configurations
+#   make analyze-pim  - Run all predefined PIM area analyses
+#   make clean        - Remove all generated files
 
 # Absolute path to git repo root
 REPO_ROOT := $(shell git rev-parse --show-toplevel 2>/dev/null)
@@ -71,7 +73,7 @@ help:
 	@echo "PIM Analysis Parameters (can override on command line):"
 	@echo "  PIM_SALP=<half|full|N>      - Subarray-level parallelism (default: half)"
 	@echo "  MODEL_CONFIG=<path>         - Area model config file (default: configs_model/area_model_optimistic.cfg)"
-	@echo "  MEM_CELL_FF=<4|6>           - 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: 4)"
+	@echo "  MEM_CELL_FF=<4|6>           - 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: 6)"
 	@echo ""
 	@echo "  Example: make analyze-pim PIM_SALP=full MODEL_CONFIG=configs_model/area_model_pessimistic.cfg"
 	@echo ""

@@ -393,6 +393,10 @@ class PimAreaModel:
                 f" columns={self.dram['columns_in_subarray']}")
         bits_per_bank = total_bits / self.dram['num_banks']
         self.dram['num_subarrays_per_bank'] = int(bits_per_bank / bits_per_subarray)
+        assert self.dram['num_subarrays_per_bank'] > 0, (
+            f"Derived num_subarrays_per_bank is 0"
+            f" (bits_per_bank={bits_per_bank},"
+            f" bits_per_subarray={bits_per_subarray})")
 
     def read_yosys_results(self):
         """Read Yosys transistor counts and netlist features from log file."""
@@ -751,6 +755,9 @@ class PimAreaModel:
                 # Please see analyze_sram_area.py for more details.
                 seq_tr = comp['seq_transistors']
                 comb_tr = num_tr - seq_tr
+                assert comb_tr >= 0, (
+                    f"Component '{comp_name}': seq_transistors ({seq_tr})"
+                    f" exceeds total transistors ({num_tr})")
                 target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
                 tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
                 seq_area = seq_tr * tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor

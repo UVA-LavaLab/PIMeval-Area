@@ -15,7 +15,6 @@ Date: 04/2026
 
 import argparse
 import re
-import sys
 
 
 def parse_results(path):
