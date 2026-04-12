@@ -88,7 +88,7 @@ cacti: $(CACTI_LOGS)
 $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg
 	@echo "==> CACTI: $*"
 	@mkdir -p $(CACTI_OUT_DIR)
-	@cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params > $(CACTI_OUT_DIR)/$*.log 2>&1
+	@cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params -print_decoder_breakdown > $(CACTI_OUT_DIR)/$*.log 2>&1
 
 # =============================================================================
 # Yosys Rules

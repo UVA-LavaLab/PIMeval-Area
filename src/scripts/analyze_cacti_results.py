@@ -65,6 +65,14 @@ def parse_cacti_log(filepath):
     results['g_tp.peri_global.n_to_p_eff_curr_drv_ratio'] = extract_value(lines, r'tech g_tp\.peri_global\.n_to_p_eff_curr_drv_ratio\s+([\d.e+-]+)')
     results['g_tp.cell_h_def'] = extract_value(lines, r'tech g_tp\.cell_h_def\s+([\d.e+-]+)')
 
+    # ==========================================================================
+    # Row Decoder Breakdown (from -print_decoder_breakdown)
+    # ==========================================================================
+    results['dec_tx_per_signal'] = extract_value(lines, r'add_dec_tx_per_signal:\s*(\d+)', int)
+    results['dec_area_per_signal_um2'] = extract_value(lines, r'add_dec_area_per_signal_um2:\s*([\d.e+-]+)')
+    results['lwl_drv_tx_per_driver'] = extract_value(lines, r'lwl_drv_tx_per_driver:\s*(\d+)', int)
+    results['lwl_drv_area_per_unit_um2'] = extract_value(lines, r'lwl_drv_area_per_unit_um2:\s*([\d.e+-]+)')
+
     return results
 
 
@@ -155,6 +163,16 @@ def calculate_derived_params(params):
         if tech_um:
             F2_um2 = tech_um ** 2
             derived['std_logic_tr_F2'] = derived['std_logic_tr_area_um2'] / F2_um2
+
+    # ==========================================================================
+    # Row Decoder / LWL Driver Area per Transistor (from -print_decoder_breakdown)
+    # ==========================================================================
+    if tech_um:
+        F2_um2 = tech_um ** 2
+        if params.get('dec_tx_per_signal') and params.get('dec_area_per_signal_um2'):
+            derived['dec_tr_F2'] = (params['dec_area_per_signal_um2'] / params['dec_tx_per_signal']) / F2_um2
+        if params.get('lwl_drv_tx_per_driver') and params.get('lwl_drv_area_per_unit_um2'):
+            derived['lwl_drv_tr_F2'] = (params['lwl_drv_area_per_unit_um2'] / params['lwl_drv_tx_per_driver']) / F2_um2
 
     return derived
 
@@ -272,6 +290,23 @@ def format_results(params, derived, filepath):
         if 'std_logic_tr_F2' in derived:
             lines.append(f"  Logic transistor area: {derived['std_logic_tr_F2']:.2f} F^2")
         lines.append(f"  Logic transistor to 1T1C cell area ratio: {derived['std_logic_tr_area_um2'] / derived['dram_cell_area_um2']:.6f}")
+
+    # Row Decoder / LWL Driver Breakdown
+    if 'dec_tr_F2' in derived or 'lwl_drv_tr_F2' in derived:
+        lines.append("\n--- Row Decoder / LWL Driver Area per Transistor ---")
+        if params.get('dec_tx_per_signal') and 'dec_tr_F2' in derived:
+            lines.append(f"  Row decoder: {params['dec_tx_per_signal']} tx/signal,"
+                         f" {params['dec_area_per_signal_um2']:.6f} um^2/signal,"
+                         f" {derived['dec_tr_F2']:.1f} F^2/tx")
+        if params.get('lwl_drv_tx_per_driver') and 'lwl_drv_tr_F2' in derived:
+            lines.append(f"  LWL driver:  {params['lwl_drv_tx_per_driver']} tx/driver,"
+                         f" {params['lwl_drv_area_per_unit_um2']:.6f} um^2/driver,"
+                         f" {derived['lwl_drv_tr_F2']:.1f} F^2/tx")
+        if 'logic_tr_F2' in derived:
+            if 'dec_tr_F2' in derived:
+                lines.append(f"  Row decoder / min logic ratio: {derived['dec_tr_F2'] / derived['logic_tr_F2']:.1f}x")
+            if 'lwl_drv_tr_F2' in derived:
+                lines.append(f"  LWL driver  / min logic ratio: {derived['lwl_drv_tr_F2'] / derived['logic_tr_F2']:.1f}x")
 
     lines.append("\n" + "=" * 70)
     return '\n'.join(lines)
