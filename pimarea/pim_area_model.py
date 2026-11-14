@@ -12,6 +12,11 @@ components based on a DRAM specification and PIM architecture
 configurations. The DRAM specification is either a generic DRAM physical
 model (configs/dram/*.cfg) or a CACTI result (results/cacti/*.json).
 
+Optional features, imported only when used:
+    cacti/cacti_dram_parser.py         CACTI JSON DRAM specs (-dram_spec *.json)
+    calibration/linear_area_model.py   Linear-regression area model
+                                       (--model_config with [linear_model])
+
 Usage:
     pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
 
@@ -32,7 +37,6 @@ Date: 02/15/2026
 
 import argparse
 import configparser
-import json
 import os
 import re
 import sys
@@ -40,7 +44,6 @@ import sys
 # =============================================================================
 # Default values (fallbacks when CACTI data is unavailable)
 # =============================================================================
-DEFAULT_CELL_AREA_F2 = 4.0              # DRAM cell area in F^2 (placeholder for non-1T1C)
 DEFAULT_LOGIC_TR_1T1C_RATIO = 12.0      # Logic transistor area / 1T1C cell area
 DEFAULT_STD_LOGIC_TR_1T1C_RATIO = 45.0  # Std logic transistor area / 1T1C cell area
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
@@ -284,12 +287,8 @@ class PimAreaModel:
         # PIM architecture parameters
         self.peripheral_tech_nm = None
 
-        # Linear model parameters (from model config)
-        self.has_linear_model = False
-        self.synthesis_tech_nm = 14
-        self.gate_slope = 0.0
-        self.inter_slope = 0.0
-        self.pnr_multiplier = 1.0
+        # Optional linear model (calibration/), from a [linear_model] model config
+        self.linear_model = None
 
         # Analysis results (populated by compute steps)
         self.dram_baseline = None    # DramSpec
@@ -353,11 +352,8 @@ class PimAreaModel:
         config.read(config_path)
 
         if config.has_section('linear_model'):
-            self.has_linear_model = True
-            self.synthesis_tech_nm = config.getint('linear_model', 'synthesis_tech_nm', fallback=14)
-            self.gate_slope = config.getfloat('linear_model', 'gate_slope', fallback=0.0)
-            self.inter_slope = config.getfloat('linear_model', 'inter_slope', fallback=0.0)
-            self.pnr_multiplier = config.getfloat('linear_model', 'pnr_multiplier', fallback=1.0)
+            from .calibration.linear_area_model import LinearAreaModel
+            self.linear_model = LinearAreaModel(config)
 
         if config.has_section('flat_model'):
             self.sa_tr_area_factor = config.getfloat('flat_model', 'sa_tr_area_factor', fallback=1.0)
@@ -374,8 +370,9 @@ class PimAreaModel:
             self.dram_source = 'generic'
             self.read_generic_dram_spec()
         else:
+            from .cacti import cacti_dram_parser
             self.dram_source = 'cacti'
-            self.read_cacti_dram_spec()
+            cacti_dram_parser.read_cacti_dram_spec(self.dram_spec_path, self.dram)
 
     def read_generic_dram_spec(self):
         """Read a generic DRAM physical model config into self.dram.
@@ -437,44 +434,6 @@ class PimAreaModel:
         # Optional; 0 selects the defaults in compute_transistor_model()
         self.dram['logic_tr_F2'] = get('transistor', 'logic_tr_F2', fallback=0.0)
         self.dram['std_logic_tr_F2'] = get('transistor', 'std_logic_tr_F2', fallback=0.0)
-
-    def read_cacti_dram_spec(self):
-        """Read DRAM specifications from CACTI JSON output."""
-        with open(self.dram_spec_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-
-        params = data.get('params', {})
-        derived = data.get('derived', {})
-
-        self.dram['tech_size_nm'] = params.get('tech_size_nm', 22)
-        self.dram['dram_cell_area_F2'] = derived.get('dram_cell_area_F2', DEFAULT_CELL_AREA_F2)
-        self.dram['dram_cell_area_um2'] = derived.get('dram_cell_area_um2', 0.0)
-        self.dram['num_banks'] = params.get('num_banks', 8)
-        self.dram['rows_in_subarray'] = params.get('rows_in_subarray', 1024)
-        self.dram['columns_in_subarray'] = params.get('page_size_bits', 8192)
-        self.dram['cell_area_mm2'] = params.get('dram_cell_area_mm2', 0.0)
-        self.dram['core_area_mm2'] = params.get('dram_core_area_mm2', 0.0)
-        self.dram['die_area_mm2'] = params.get('dram_area_per_die_mm2', 0.0)
-        self.dram['logic_tr_area_um2'] = derived.get('logic_tr_area_um2', 0.0)
-        self.dram['std_logic_tr_area_um2'] = derived.get('std_logic_tr_area_um2', 0.0)
-        self.dram['logic_tr_F2'] = derived.get('logic_tr_F2', 0.0)
-        self.dram['std_logic_tr_F2'] = derived.get('std_logic_tr_F2', 0.0)
-
-        total_size_Gb = params.get('total_memory_size_Gb', 8.0)
-        self.dram['total_size_Gb'] = total_size_Gb
-        total_bits = total_size_Gb * 1024 * 1024 * 1024
-        bits_per_subarray = self.dram['rows_in_subarray'] * self.dram['columns_in_subarray']
-        if self.dram['num_banks'] <= 0 or bits_per_subarray <= 0:
-            raise ValueError(
-                f"Invalid DRAM spec: num_banks={self.dram['num_banks']},"
-                f" rows={self.dram['rows_in_subarray']},"
-                f" columns={self.dram['columns_in_subarray']}")
-        bits_per_bank = total_bits / self.dram['num_banks']
-        self.dram['num_subarrays_per_bank'] = int(bits_per_bank / bits_per_subarray)
-        assert self.dram['num_subarrays_per_bank'] > 0, (
-            f"Derived num_subarrays_per_bank is 0"
-            f" (bits_per_bank={bits_per_bank},"
-            f" bits_per_subarray={bits_per_subarray})")
 
     def read_yosys_results(self):
         """Read Yosys transistor counts and netlist features from log file."""
@@ -599,30 +558,6 @@ class PimAreaModel:
             print(f"Warning: High SALP ({self.salp}) may not be feasible for open-bitline DRAM",
                   file=sys.stderr)
 
-    def cacti_derived_cell_area_F2(self):
-        """Compute 1T1C cell area from CACTI: (subarray cell area) / (subarray bits).
-        Returns (area_um2, snapped_F2). F^2 snapped to even: [4,6)->4, [6,8)->6, etc.
-        Uses raw CACTI values before any mem_cell_ff scaling.
-        """
-        cell_mm2 = self.dram.get('cell_area_mm2', 0.0)
-        num_banks = self.dram.get('num_banks', 1)
-        num_subarrays = self.dram.get('num_subarrays_per_bank', 1)
-        rows = self.dram.get('rows_in_subarray', 0)
-        cols = self.dram.get('columns_in_subarray', 0)
-        if not (cell_mm2 > 0 and num_banks > 0 and num_subarrays > 0 and rows > 0 and cols > 0):
-            return None, None
-        bits_per_subarray = rows * cols
-        subarray_cell_um2 = (cell_mm2 * 1e6) / (num_banks * num_subarrays)
-        area_per_cell_um2 = subarray_cell_um2 / bits_per_subarray
-        tech_nm = self.dram['tech_size_nm']
-        F_um = tech_nm / 1000.0
-        F2_um2 = F_um * F_um
-        raw_F2 = area_per_cell_um2 / F2_um2 if F2_um2 > 0 else None
-        if raw_F2 is None or raw_F2 <= 0:
-            return area_per_cell_um2, None
-        snapped_F2 = max(2, 2 * int(raw_F2 // 2))
-        return area_per_cell_um2, snapped_F2
-
     def build_dram_spec(self):
         """Build a DramSpec from the current self.dram dict state."""
         spec = DramSpec()
@@ -683,7 +618,8 @@ class PimAreaModel:
         """Create baseline DramSpec from the DRAM spec (before any CACTI cell scaling)."""
         self.dram_baseline = self.build_dram_spec()
         if self.dram_source == 'cacti':
-            cacti_um2, cacti_F2 = self.cacti_derived_cell_area_F2()
+            from .cacti import cacti_dram_parser
+            cacti_um2, cacti_F2 = cacti_dram_parser.cacti_derived_cell_area_F2(self.dram)
             self.dram_baseline.cacti_derived_cell_um2 = cacti_um2
             self.dram_baseline.cacti_derived_cell_F2 = cacti_F2
 
@@ -694,19 +630,8 @@ class PimAreaModel:
             self.dram_scaled = None
             return
 
-        scale = self.mem_cell_ff / 4.0
-        orig_cell_mm2 = self.dram['cell_area_mm2']
-        self.dram['cell_area_mm2'] = orig_cell_mm2 * scale
-        if self.dram['dram_cell_area_um2'] > 0:
-            self.dram['dram_cell_area_um2'] *= scale
-        if self.dram['dram_cell_area_F2'] > 0:
-            self.dram['dram_cell_area_F2'] *= scale
-        delta_mm2 = orig_cell_mm2 * (scale - 1.0)
-        if self.dram['core_area_mm2'] > 0:
-            self.dram['core_area_mm2'] += delta_mm2
-        if self.dram['die_area_mm2'] > 0:
-            self.dram['die_area_mm2'] += delta_mm2
-
+        from .cacti import cacti_dram_parser
+        cacti_dram_parser.apply_mem_cell_scaling(self.dram, self.mem_cell_ff)
         self.dram_scaled = self.build_dram_spec()
 
     def compute_transistor_model(self):
@@ -717,16 +642,18 @@ class PimAreaModel:
         model.F2_um2 = spec.F2_um2
         model.cell_area_F2 = spec.cell_area_F2
 
-        logic_tr_F2 = self.dram.get('logic_tr_F2', 0.0)
-        if logic_tr_F2 <= 0 and self.dram['logic_tr_area_um2'] > 0 and spec.F2_um2 > 0:
-            logic_tr_F2 = self.dram['logic_tr_area_um2'] / spec.F2_um2
+        if self.dram_source == 'cacti':
+            from .cacti import cacti_dram_parser
+            logic_tr_F2, std_logic_tr_F2 = cacti_dram_parser.transistor_sizes_F2(
+                self.dram, spec.F2_um2)
+        else:
+            logic_tr_F2 = self.dram.get('logic_tr_F2', 0.0)
+            std_logic_tr_F2 = self.dram.get('std_logic_tr_F2', 0.0)
+
         if logic_tr_F2 <= 0:
             logic_tr_F2 = spec.cell_area_F2 * DEFAULT_LOGIC_TR_1T1C_RATIO
         model.logic_tr_F2 = logic_tr_F2
 
-        std_logic_tr_F2 = self.dram.get('std_logic_tr_F2', 0.0)
-        if std_logic_tr_F2 <= 0 and self.dram['std_logic_tr_area_um2'] > 0 and spec.F2_um2 > 0:
-            std_logic_tr_F2 = self.dram['std_logic_tr_area_um2'] / spec.F2_um2
         if std_logic_tr_F2 <= 0:
             std_logic_tr_F2 = spec.cell_area_F2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
 
@@ -819,43 +746,17 @@ class PimAreaModel:
                 result.display_count = num_features
 
             # Transistor area depends on component placement and model
-            use_linear = (self.has_linear_model
-                          and comp_type not in ('row_specific', 'column_specific')
-                          and 'fo2_capped' in comp)
-
-            use_sram_regfile = (use_linear
-                                and comp.get('sram_based_reg_file')
-                                and comp.get('seq_transistors', 0) > 0)
+            use_linear = (self.linear_model is not None
+                          and self.linear_model.applies_to(comp))
 
             if comp_type in ('row_specific', 'column_specific'):
                 tr_area = tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
                 result.area_um2 = num_features * num_tr * tr_area
                 result.area_model = 'flat'
-            elif use_sram_regfile:
-                # Model sequential logic (flip-flops) at tier-1 density.
-                # One flip-flop (12T) at tier-1 ≈ 12 × ~47 F² ≈ 564 F²/bit,
-                # which aligns with CACTI 1Mb SRAM 2R1W area (~548 F²/bit).
-                # Please see cacti/cacti_sram_analyzer.py for more details.
-                seq_tr = comp['seq_transistors']
-                comb_tr = num_tr - seq_tr
-                assert comb_tr >= 0, (
-                    f"Component '{comp_name}': seq_transistors ({seq_tr})"
-                    f" exceeds total transistors ({num_tr})")
-                target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
-                tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
-                seq_area = seq_tr * tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
-                gate_area = self.gate_slope * comb_tr * tech_scale
-                inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
-                comb_area = self.pnr_multiplier * (gate_area + inter_area)
-                result.area_um2 = num_features * (seq_area + comb_area)
-                result.area_model = 'linear+sram'
             elif use_linear:
                 target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
-                tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
-                gate_area = self.gate_slope * num_tr * tech_scale
-                inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
-                result.area_um2 = num_features * self.pnr_multiplier * (gate_area + inter_area)
-                result.area_model = 'linear'
+                result.area_um2, result.area_model = self.linear_model.component_area_um2(
+                    comp, num_features, target_tech_nm, tr)
             else:
                 tr_area = tr.std_logic_tr_F2 * tr.F2_um2 * tr.std_tr_area_factor
                 result.area_um2 = num_features * num_tr * tr_area
@@ -866,12 +767,7 @@ class PimAreaModel:
                                       if subarray_area > 0 else 0)
 
             # Source annotation
-            if use_sram_regfile:
-                model_tag = ' [linear+sram]'
-            elif use_linear:
-                model_tag = ' [linear]'
-            else:
-                model_tag = ''
+            model_tag = f' [{result.area_model}]' if use_linear else ''
             if result.rtl_module:
                 cpf = comp.get('num_columns_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
@@ -940,10 +836,9 @@ class PimAreaModel:
             lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
         if self.peripheral_tech_nm:
             lines.append(f"  Peripheral Tech:           {self.peripheral_tech_nm} nm")
-        if self.has_linear_model:
+        if self.linear_model is not None:
             lines.append(f"  Area Model:                {os.path.basename(self.model_config_path)}")
-            lines.append(f"    Linear: gate={self.gate_slope:.6f} inter={self.inter_slope:.6f} "
-                         f"pnr={self.pnr_multiplier:.1f}x synth={self.synthesis_tech_nm}nm")
+            lines.append(f"    {self.linear_model.format_params()}")
             lines.append(f"    Flat:   sa_factor={self.sa_tr_area_factor:.1f} "
                          f"std_factor={self.std_tr_area_factor:.1f}")
         else:
