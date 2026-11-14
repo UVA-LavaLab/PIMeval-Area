@@ -42,7 +42,7 @@ def parse_results(path):
 
         dram_m = re.search(r'DRAM Spec:\s+(\S+)', line)
         if dram_m:
-            cur['dram'] = dram_m.group(1).replace('.json', '')
+            cur['dram'] = dram_m.group(1).replace('.json', '').replace('.cfg', '')
 
         pim_m = re.search(r'PIM Spec:\s+(\S+)', line)
         if pim_m:

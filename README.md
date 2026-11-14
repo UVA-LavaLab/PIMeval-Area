@@ -26,7 +26,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
   [analyze_cacti_results.py]         [analyze_yosys_blif.py]
         |                                      |
         v                                      v
-  results/analysis/*.json             results/analysis/yosys_analysis.log
+  results/cacti/*.json                results/analysis/yosys_analysis.log
         |                                      |
         +----------------+   +-----------------+
                          |   |
@@ -99,8 +99,15 @@ make clean-tools            # Remove tool builds (build/)
 
 ```bash
 make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
+make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 ```
 
+### DRAM Specification
+
+The DRAM baseline comes from one of two sources. `DRAM=<name>` uses `configs/dram/<name>.cfg` if it exists and otherwise the CACTI result `results/cacti/<name>.json`.
+
+- **Generic DRAM physical model** (`configs/dram/dram_*.cfg`). The config gives the organization (banks, subarrays per bank, rows, columns, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). It can also give optional minimum logic transistor sizes in F^2. Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
+- **CACTI** (`configs/cacti/cacti_*.cfg`, run by `make run-cacti`). Areas and transistor sizes are extracted from the CACTI output.
 ### Key Parameters
 
 | Parameter | Description | Default |
@@ -135,6 +142,7 @@ third_party/
 build/                  # CACTI and Yosys builds (generated)
 configs/
   cacti/                # CACTI configuration files for DRAM and SRAM
+  dram/                 # Generic DRAM physical model configs
   dramsim3/             # DRAMsim3 timing config
   model/                # Area model parameter configs (optimistic/pessimistic)
   pim/                  # PIM architecture configuration files
@@ -157,9 +165,9 @@ calibration/            # Frozen calibration data and scripts
   fit_freq_scaling.py   #   Frequency scaling analysis script
   plot_icc2_area.py     #   ICC2 area visualization script
 results/                # Generated outputs (git-ignored)
-  cacti/                #   CACTI output logs
+  cacti/                #   CACTI runs: logs, .cfg.out, parsed JSON and summaries
   yosys/                #   Yosys synthesis logs and BLIF files
-  analysis/             #   Analysis results (JSON, Yosys features, PIM area)
+  analysis/             #   Analysis results (Yosys features, SRAM, PIM area)
 ```
 
 ## Contact

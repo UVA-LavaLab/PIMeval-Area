@@ -10,6 +10,7 @@ CONFIGS_DIR      := $(REPO_ROOT)/configs
 RTL_DIR          := $(REPO_ROOT)/rtl
 SCRIPTS_DIR      := $(REPO_ROOT)/scripts
 CACTI_CFG_DIR    := $(CONFIGS_DIR)/cacti
+DRAM_CFG_DIR     := $(CONFIGS_DIR)/dram
 PIM_CFG_DIR      := $(CONFIGS_DIR)/pim
 RESULTS_DIR      := $(REPO_ROOT)/results
 CACTI_OUT_DIR    := $(RESULTS_DIR)/cacti
@@ -38,10 +39,13 @@ YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 # =============================================================================
 run-cacti: $(CACTI_LOGS)
 
+# CACTI writes <infile>.out next to its input, so run it on a copy in
+# results/cacti to keep configs/cacti free of outputs.
 $(CACTI_OUT_DIR)/%.log: $(CACTI_CFG_DIR)/%.cfg | $(CACTI_BIN)
 	@echo "==> CACTI: $*"
 	@mkdir -p $(CACTI_OUT_DIR)
-	@cd $(CACTI_CFG_DIR) && $(CACTI) -infile $*.cfg -print_tech_params -print_decoder_breakdown > $(CACTI_OUT_DIR)/$*.log 2>&1
+	@cp -f $< $(CACTI_OUT_DIR)/$*.cfg
+	@cd $(CACTI_OUT_DIR) && $(CACTI) -infile $*.cfg -print_tech_params -print_decoder_breakdown > $(CACTI_OUT_DIR)/$*.log 2>&1
 
 # =============================================================================
 # Yosys Rules
@@ -66,16 +70,15 @@ $(RUN_YOSYS_MODULES): run-yosys-%: $(YOSYS_OUT_DIR)/%/yosys.blif
 # =============================================================================
 analyze: analyze-cacti analyze-yosys
 
-ANALYZE_CACTI_LOG := $(ANALYSIS_OUT_DIR)/analyze_cacti.log
+ANALYZE_CACTI_LOG := $(CACTI_OUT_DIR)/analyze_cacti.log
 
 analyze-cacti: $(CACTI_LOGS)
 	@echo "=== CACTI Analysis ==="
-	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@rm -f $(ANALYZE_CACTI_LOG)
 	@for log in $(CACTI_LOGS); do \
 		name=$$(basename $$log .log); \
 		echo "  -> $$name"; \
-		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(ANALYSIS_OUT_DIR)/$$name >> $(ANALYZE_CACTI_LOG) 2>&1 || echo "[$$name: No results]" >> $(ANALYZE_CACTI_LOG); \
+		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(CACTI_OUT_DIR)/$$name >> $(ANALYZE_CACTI_LOG) 2>&1 || echo "[$$name: No results]" >> $(ANALYZE_CACTI_LOG); \
 	done
 	@echo "  Log: $(ANALYZE_CACTI_LOG)"
 
@@ -107,6 +110,10 @@ analyze-sram: $(SRAM_LOGS)
 PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
 PIM_AREA_REPORT  := $(ANALYSIS_OUT_DIR)/pim_area_report.log
 
+# A DRAM name resolves to a generic DRAM config, configs/dram/<name>.cfg, if
+# one exists, and otherwise to the CACTI result, results/cacti/<name>.json.
+dram_spec = $(if $(wildcard $(DRAM_CFG_DIR)/$(1).cfg),$(DRAM_CFG_DIR)/$(1).cfg,$(CACTI_OUT_DIR)/$(1).json)
+
 # Helper macro: run a group of PIM analyses
 # $(1) = list of DRAM,PIM,SALP entries, $(2) = group tag
 define run_pim_group
@@ -116,8 +123,10 @@ define run_pim_group
 		pim=$$(echo $$cfg | cut -d',' -f2); \
 		salp=$$(echo $$cfg | cut -d',' -f3); \
 		echo "  -> $$pim ($$dram, SALP=$$salp) [$(2)]"; \
+		if [ -f $(DRAM_CFG_DIR)/$$dram.cfg ]; then spec=$(DRAM_CFG_DIR)/$$dram.cfg; \
+		else spec=$(CACTI_OUT_DIR)/$$dram.json; fi; \
 		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
-			-dram_spec $(ANALYSIS_OUT_DIR)/$$dram.json \
+			-dram_spec $$spec \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
 			-yosys_results $(YOSYS_ANALYSIS_LOG) \
 			-salp $$salp \
@@ -150,7 +159,7 @@ analyze-pim-single: analyze-cacti analyze-yosys
 	@echo "  -> $(PIM) ($(DRAM), SALP=$(SALP))"
 	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
-		-dram_spec $(ANALYSIS_OUT_DIR)/$(DRAM).json \
+		-dram_spec $(call dram_spec,$(DRAM)) \
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
 		-yosys_results $(YOSYS_ANALYSIS_LOG) \
 		-salp $(SALP) \
