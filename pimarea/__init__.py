@@ -8,5 +8,5 @@ Core:
 
 Optional features:
     cacti/        CACTI-based DRAM physical parameter extraction
-    calibration/  DC/ICC2-calibrated linear-regression area model
+    calibration/  DC/ICC2 calibration data and scripts; route complexity model
 """

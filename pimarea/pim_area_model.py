@@ -17,15 +17,26 @@ area of one logic transistor in multiples of the 1T1C cell area. Components
 are tier 1 (near-SA logic; default for row/column components) or tier 2
 (standard-cell logic; default for subarray/bank components), set with
 'tier = 1|2' in the PIM config. Both tiers use the same tr_ratio unless set
-separately (--tr_ratio_t1, --tr_ratio_t2, or [tr_ratio] in --model_config).
+separately (--tr_ratio_t1, --tr_ratio_t2, or [tr_ratio] in a --calib file).
+
+Optional calibration configs (configs/calibration/*.cfg, --calib, repeatable)
+add explicit terms on top of tr_ratio, one feature per section:
+    [tr_ratio]           tr_ratio per tier
+    [tr_ratio_scale]     per-tier multiplier on any tr_ratio source
+    [tech_node]          per-tier logic node relative to the memory-cell node
+    [sram]               sequential transistors of listed RTL modules at tier 1
+    [route_complexity]   routing transistor-equivalents from Yosys fanout
+The component area is
+    count x A_1T1C x (R[tier] x (N_T - N_sram + route_tr) + R[1] x N_sram)
+    R[tier] = tr_ratio[tier] x scale[tier] x (tier_tech / dram_tech)^2
 
 Optional features, imported only when used:
-    cacti/cacti_dram_parser.py         CACTI JSON DRAM specs (-dram_spec *.json)
-    calibration/linear_area_model.py   Linear-regression area model
-                                       (--model_config with [linear_model])
+    cacti/cacti_dram_parser.py                 CACTI JSON DRAM specs (-dram_spec *.json)
+    calibration/route_complexity_model.py      [route_complexity]
 
 Usage:
     pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
+                [--calib <calib.cfg> ...]
 
 Example:
     pim_area.py \
@@ -56,6 +67,27 @@ DEFAULT_TR_RATIO = 30.0                 # Logic transistor area / 1T1C cell area
 TIER1_TYPES = ('row_specific', 'column_specific', 'dual_contact_cell')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
+
+# Calibration config (--calib) sections and their keys
+CALIB_SECTIONS = {
+    'tr_ratio': ('tier1', 'tier2'),
+    'tr_ratio_scale': ('tier1', 'tier2'),
+    'tech_node': ('dram_tech_nm', 'near_sa_tech_nm', 'peripheral_tech_nm'),
+    'sram': ('rtl_modules',),
+    'route_complexity': ('route_weight',),
+}
+REMOVED_CALIB_SECTIONS = {
+    'linear_model': 'use configs/calibration/calib_route_*.cfg ([route_complexity])'
+                    ' with a transistor-only tr_ratio',
+    'flat_model': 'use configs/calibration/calib_tier2_6x.cfg ([tr_ratio_scale])',
+}
+# PIM config fields that moved to calibration configs
+REMOVED_PIM_FIELDS = {
+    'peripheral_tech_nm': 'set [tech_node] in a calibration config (e.g. calib_tech_AiM.cfg)',
+    'memory_cell_F2': 'use --mem_cell_ff for CACTI specs, or cell_area_F2 in a DRAM config',
+    'sram_based_reg_file': 'list the RTL module in [sram] of a calibration config'
+                           ' (e.g. calib_sram_AiM.cfg)',
+}
 
 
 # =============================================================================
@@ -123,10 +155,17 @@ class TransistorModel:
     def __init__(self):
         self.cell_area_F2 = 0.0        # 1T1C cell area in F^2
         self.F2_um2 = 0.0              # F^2 to um^2 conversion factor
-        self.tr_ratio = {1: 0.0, 2: 0.0}
-        self.tr_area_um2 = {1: 0.0, 2: 0.0}
-        self.source = {1: '', 2: ''}   # 'CLI', 'Model config', 'CACTI', or 'Default'
+        self.tr_ratio = {1: 0.0, 2: 0.0}      # Base ratio before calibration terms
+        self.source = {1: '', 2: ''}   # 'CLI', 'Calib config', 'CACTI', or 'Default'
+        self.scale = {1: 1.0, 2: 1.0}         # [tr_ratio_scale]
+        self.tech_factor = {1: 1.0, 2: 1.0}   # [tech_node] (tier_tech / dram_tech)^2
+        self.tech_note = {1: '', 2: ''}
+        self.tr_area_um2 = {1: 0.0, 2: 0.0}   # Effective area of one logic transistor
         self.detail_lines = []         # Extra report lines (CACTI transistor sizes)
+
+    def effective_ratio(self, tier):
+        """R[tier]: effective transistor area in multiples of the 1T1C cell."""
+        return self.tr_ratio[tier] * self.scale[tier] * self.tech_factor[tier]
 
     def format_lines(self):
         """Format transistor area model as report lines."""
@@ -135,8 +174,19 @@ class TransistorModel:
         lines.append("Transistor Area Model:")
         lines.append(f"  {'1T1C Cell Area:':<36}{self.cell_area_F2:>8.2f} F^2  ({cell_um2:.6f} um^2)")
         for tier in (1, 2):
+            if self.scale[tier] == 1.0 and self.tech_factor[tier] == 1.0:
+                lines.append(f"  {self.TIER_LABELS[tier]:<36}{self.tr_ratio[tier]:>8.2f}"
+                             f"      ({self.tr_area_um2[tier]:.6f} um^2, {self.source[tier]})")
+                continue
             lines.append(f"  {self.TIER_LABELS[tier]:<36}{self.tr_ratio[tier]:>8.2f}"
-                         f"      ({self.tr_area_um2[tier]:.6f} um^2, {self.source[tier]})")
+                         f"      ({self.source[tier]})")
+            terms = ''
+            if self.scale[tier] != 1.0:
+                terms += f" x {self.scale[tier]:g} (scale)"
+            if self.tech_factor[tier] != 1.0:
+                terms += f" x {self.tech_factor[tier]:.3f} ({self.tech_note[tier]})"
+            lines.append(f"    {terms.strip()} = {self.effective_ratio(tier):.2f}"
+                         f"  ({self.tr_area_um2[tier]:.6f} um^2)")
         lines += self.detail_lines
         lines.append("")
         return lines
@@ -248,13 +298,16 @@ class PimAreaModel:
         self.salp_str = '1'
         self.mem_cell_ff = 4
 
-        # tr_ratio per tier from the CLI and the model config (None = not set)
+        # tr_ratio per tier from the CLI and calib configs (None = not set)
         self.tr_ratio_cli = {1: None, 2: None}
         self.tr_ratio_config = {1: None, 2: None}
 
-        # CACTI transistor-size factors, used only for CACTI-derived tr_ratio
-        self.sa_tr_area_factor = 1.0
-        self.std_tr_area_factor = 4.0
+        # Optional calibration terms (--calib), all neutral unless loaded
+        self.calib_paths = []
+        self.tr_ratio_scale = {1: 1.0, 2: 1.0}
+        self.tech_node = None        # {'dram': nm, 1: nm, 2: nm} from [tech_node]
+        self.sram_rtl_modules = set()
+        self.route_model = None      # RouteComplexityModel from [route_complexity]
 
         # DRAM parameters (from a generic DRAM config or raw from CACTI JSON)
         self.dram_source = 'cacti'   # 'generic' or 'cacti'
@@ -274,22 +327,12 @@ class PimAreaModel:
 
         # PIM architecture
         self.pim_name = ''
-        self.pim_memory_cell_F2 = None
         self.pim_components = []
-
-        # Model config
-        self.model_config_path = ''
 
         # Yosys data cache
         self.yosys_transistor_counts = {}
         self.yosys_fo2_capped = {}
         self.yosys_seq_transistors = {}
-
-        # PIM architecture parameters
-        self.peripheral_tech_nm = None
-
-        # Optional linear model (calibration/), from a [linear_model] model config
-        self.linear_model = None
 
         # Analysis results (populated by compute steps)
         self.dram_baseline = None    # DramSpec
@@ -320,13 +363,14 @@ class PimAreaModel:
                             help='Subarray-level parallelism: N, half, or full (default: 1)')
         parser.add_argument('--tr_ratio', type=float, default=None,
                             help='Logic transistor area / 1T1C cell area, for both tiers '
-                                 f'(default: model config, CACTI-derived, or {DEFAULT_TR_RATIO:g})')
+                                 f'(default: calib config, CACTI-derived, or {DEFAULT_TR_RATIO:g})')
         parser.add_argument('--tr_ratio_t1', type=float, default=None,
                             help='tr_ratio for tier-1 (near-SA) logic; overrides --tr_ratio')
         parser.add_argument('--tr_ratio_t2', type=float, default=None,
                             help='tr_ratio for tier-2 (standard-cell) logic; overrides --tr_ratio')
-        parser.add_argument('--model_config', type=str, default='',
-                            help='Area model config file (e.g., configs/model/area_model_optimistic.cfg)')
+        parser.add_argument('--calib', type=str, action='append', default=[],
+                            help='Optional calibration config, repeatable '
+                                 '(e.g., configs/calibration/calib_tier2_6x.cfg)')
         parser.add_argument('--mem_cell_ff', type=int, default=4,
                             help='1T1C memory cell area in F^2 for CACTI specs; 4 = CACTI default, '
                                  '6 = commodity DRAM (default: 4). Ignored for generic DRAM configs.')
@@ -349,8 +393,7 @@ class PimAreaModel:
                 parser.error(f"tr_ratio for tier {tier} must be positive, got {value:g}")
             self.tr_ratio_cli[tier] = value
 
-        if parsed.model_config:
-            self.load_model_config(parsed.model_config)
+        self.load_calib_configs(parsed.calib)
 
         if not self.yosys_results_path:
             base_dir = os.path.dirname(self.dram_spec_path)
@@ -358,31 +401,75 @@ class PimAreaModel:
             if os.path.exists(candidate):
                 self.yosys_results_path = candidate
 
-    def load_model_config(self, config_path):
-        """Load area model parameters from config file."""
-        if not os.path.exists(config_path):
-            raise FileNotFoundError(f"Model config not found: {config_path}")
+    def load_calib_configs(self, config_paths):
+        """Load optional calibration configs (--calib). Each section may appear
+        in only one of the loaded files."""
+        section_owner = {}
+        seen = set()
+        for config_path in config_paths:
+            real_path = os.path.realpath(config_path)
+            if real_path in seen:
+                continue
+            seen.add(real_path)
+            if not os.path.exists(config_path):
+                raise FileNotFoundError(f"Calibration config not found: {config_path}")
 
-        config = configparser.ConfigParser()
-        config.read(config_path)
+            config = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
+            config.read(config_path)
+            for section in config.sections():
+                if section in REMOVED_CALIB_SECTIONS:
+                    raise ValueError(f"{config_path}: [{section}] is no longer supported;"
+                                     f" {REMOVED_CALIB_SECTIONS[section]}")
+                if section not in CALIB_SECTIONS:
+                    raise ValueError(f"{config_path}: unknown section [{section}]; expected one of"
+                                     f" {', '.join(CALIB_SECTIONS)}")
+                if section in section_owner:
+                    raise ValueError(f"[{section}] is set in both {section_owner[section]}"
+                                     f" and {config_path}")
+                section_owner[section] = config_path
+                unknown = set(config.options(section)) - set(CALIB_SECTIONS[section])
+                if unknown:
+                    raise ValueError(f"{config_path}: unknown key(s) in [{section}]:"
+                                     f" {', '.join(sorted(unknown))}")
+            self.load_calib_sections(config, config_path)
+            self.calib_paths.append(config_path)
+
+    def load_calib_sections(self, config, config_path):
+        """Apply the sections of one calibration config."""
+        def positive(section, key, value):
+            if value is not None and value <= 0:
+                raise ValueError(f"{config_path}: [{section}] {key} must be positive")
+            return value
 
         if config.has_section('tr_ratio'):
             tier1 = config.getfloat('tr_ratio', 'tier1', fallback=None)
             tier2 = config.getfloat('tr_ratio', 'tier2', fallback=tier1)
-            for tier, value in ((1, tier1), (2, tier2)):
-                if value is not None and value <= 0:
-                    raise ValueError(f"{config_path}: [tr_ratio] tier{tier} must be positive")
-                self.tr_ratio_config[tier] = value
+            self.tr_ratio_config[1] = positive('tr_ratio', 'tier1', tier1)
+            self.tr_ratio_config[2] = positive('tr_ratio', 'tier2', tier2)
 
-        if config.has_section('linear_model'):
-            from .calibration.linear_area_model import LinearAreaModel
-            self.linear_model = LinearAreaModel(config)
+        if config.has_section('tr_ratio_scale'):
+            for tier in (1, 2):
+                key = f'tier{tier}'
+                self.tr_ratio_scale[tier] = positive(
+                    'tr_ratio_scale', key, config.getfloat('tr_ratio_scale', key, fallback=1.0))
 
-        if config.has_section('flat_model'):
-            self.sa_tr_area_factor = config.getfloat('flat_model', 'sa_tr_area_factor', fallback=1.0)
-            self.std_tr_area_factor = config.getfloat('flat_model', 'std_tr_area_factor', fallback=6.0)
+        if config.has_section('tech_node'):
+            if not config.has_option('tech_node', 'dram_tech_nm'):
+                raise ValueError(f"{config_path}: [tech_node] needs dram_tech_nm")
+            dram_nm = positive('tech_node', 'dram_tech_nm',
+                               config.getfloat('tech_node', 'dram_tech_nm'))
+            self.tech_node = {'dram': dram_nm}
+            for tier, key in ((1, 'near_sa_tech_nm'), (2, 'peripheral_tech_nm')):
+                self.tech_node[tier] = positive(
+                    'tech_node', key, config.getfloat('tech_node', key, fallback=dram_nm))
 
-        self.model_config_path = config_path
+        if config.has_section('sram'):
+            modules = config.get('sram', 'rtl_modules', fallback='')
+            self.sram_rtl_modules = set(re.split(r'[,\s]+', modules.strip())) - {''}
+
+        if config.has_section('route_complexity'):
+            from .calibration.route_complexity_model import RouteComplexityModel
+            self.route_model = RouteComplexityModel(config, config_path)
 
     def read_dram_spec(self):
         """Read DRAM specifications from a generic DRAM config or CACTI JSON."""
@@ -490,12 +577,12 @@ class PimAreaModel:
         config.read(self.pim_spec_path)
 
         for section in config.sections():
+            for key, new_home in REMOVED_PIM_FIELDS.items():
+                if config.has_option(section, key):
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] {key} is no longer"
+                                     f" a PIM config field; {new_home}")
             if section == 'PIM':
                 self.pim_name = config.get(section, 'name', fallback='Unknown')
-                if config.has_option(section, 'memory_cell_F2'):
-                    self.pim_memory_cell_F2 = config.getfloat(section, 'memory_cell_F2')
-                if config.has_option(section, 'peripheral_tech_nm'):
-                    self.peripheral_tech_nm = config.getint(section, 'peripheral_tech_nm')
             elif section.startswith('component:'):
                 name = section.split(':', 1)[1]
                 comp_type = config.get(section, 'type', fallback='unknown')
@@ -511,10 +598,6 @@ class PimAreaModel:
                     'num_transistors': 0,
                 }
 
-                if config.has_option(section, 'sram_based_reg_file'):
-                    component['sram_based_reg_file'] = config.getboolean(
-                        section, 'sram_based_reg_file')
-
                 if config.has_option(section, 'rtl_module'):
                     rtl_module = config.get(section, 'rtl_module')
                     if rtl_module in self.yosys_transistor_counts:
@@ -524,6 +607,8 @@ class PimAreaModel:
                             component['fo2_capped'] = self.yosys_fo2_capped[rtl_module]
                         if rtl_module in self.yosys_seq_transistors:
                             component['seq_transistors'] = self.yosys_seq_transistors[rtl_module]
+                        if rtl_module in self.sram_rtl_modules:
+                            component['sram_transistors'] = component.get('seq_transistors', 0)
                     else:
                         print(f"Warning: RTL module '{rtl_module}' not found in Yosys results",
                               file=sys.stderr)
@@ -596,9 +681,7 @@ class PimAreaModel:
         spec.rows_in_subarray = self.dram['rows_in_subarray']
         spec.columns_in_subarray = self.dram['columns_in_subarray']
 
-        spec.cell_area_F2 = (self.pim_memory_cell_F2
-                             if self.pim_memory_cell_F2 is not None
-                             else self.dram['dram_cell_area_F2'])
+        spec.cell_area_F2 = self.dram['dram_cell_area_F2']
         cell_area_um2_nominal = spec.cell_area_F2 * spec.F2_um2
         spec.cell_area_um2 = (self.dram['dram_cell_area_um2']
                               if self.dram['dram_cell_area_um2'] > 0
@@ -661,8 +744,9 @@ class PimAreaModel:
 
     def compute_transistor_model(self):
         """Resolve tr_ratio per tier and create the TransistorModel.
-        Sources, highest priority first: CLI, model config [tr_ratio],
-        CACTI-derived (CACTI DRAM specs only), DEFAULT_TR_RATIO."""
+        Sources, highest priority first: CLI, calib config [tr_ratio],
+        CACTI-derived (CACTI DRAM specs only), DEFAULT_TR_RATIO.
+        The optional [tr_ratio_scale] and [tech_node] terms multiply the result."""
         spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
 
         model = TransistorModel()
@@ -675,24 +759,32 @@ class PimAreaModel:
         if self.dram_source == 'cacti':
             from .cacti import cacti_dram_parser
             cacti_area_um2, cacti_lines = cacti_dram_parser.derived_tr_area_um2(
-                self.dram, spec.F2_um2, self.sa_tr_area_factor, self.std_tr_area_factor)
+                self.dram, spec.F2_um2)
 
         for tier in (1, 2):
             if self.tr_ratio_cli[tier] is not None:
                 ratio, source = self.tr_ratio_cli[tier], 'CLI'
             elif self.tr_ratio_config[tier] is not None:
-                ratio, source = self.tr_ratio_config[tier], 'Model config'
+                ratio, source = self.tr_ratio_config[tier], 'Calib config'
             elif cacti_area_um2[tier] > 0:
-                model.tr_area_um2[tier] = cacti_area_um2[tier]
-                model.tr_ratio[tier] = cacti_area_um2[tier] / cell_um2
-                model.source[tier] = 'CACTI'
+                ratio, source = None, 'CACTI'
+                base_area_um2 = cacti_area_um2[tier]
                 model.detail_lines += cacti_lines[tier]
-                continue
             else:
                 ratio, source = DEFAULT_TR_RATIO, 'Default'
+            if ratio is not None:
+                base_area_um2 = ratio * cell_um2
+            else:
+                ratio = base_area_um2 / cell_um2
             model.tr_ratio[tier] = ratio
-            model.tr_area_um2[tier] = ratio * cell_um2
             model.source[tier] = source
+
+            model.scale[tier] = self.tr_ratio_scale[tier]
+            if self.tech_node is not None:
+                model.tech_factor[tier] = (self.tech_node[tier] / self.tech_node['dram']) ** 2
+                model.tech_note[tier] = (f"tech {self.tech_node[tier]:g}/"
+                                         f"{self.tech_node['dram']:g} nm")
+            model.tr_area_um2[tier] = base_area_um2 * model.scale[tier] * model.tech_factor[tier]
 
         self.tr_model = model
 
@@ -776,25 +868,33 @@ class PimAreaModel:
             else:
                 result.display_count = num_features
 
-            # Transistor area: tr_ratio of the component's tier, or the
-            # optional linear model for tier-2 components with RTL features
-            use_linear = (self.linear_model is not None
-                          and self.linear_model.applies_to(comp))
+            # Transistor area: R[tier] per transistor, plus the optional
+            # route transistor-equivalents and SRAM sequential transistors
+            tags = []
+            route_tr = 0.0
+            if self.route_model is not None and self.route_model.applies_to(comp):
+                route_tr = self.route_model.route_transistors(comp)
+                fo2_per_tr = self.route_model.fo2_per_tr(comp)
+                eff_ratio = tr.effective_ratio(tier) * (1 + self.route_model.route_weight * fo2_per_tr)
+                tags.append(f"route: fo2_per_tr {fo2_per_tr:.2f}, eff. tr_ratio {eff_ratio:.1f}")
+            sram_tr = comp.get('sram_transistors', 0)
+            if sram_tr > 0:
+                tags.append(f"sram: {sram_tr}T at tier 1")
 
-            if use_linear:
-                target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
-                result.area_um2, result.area_model = self.linear_model.component_area_um2(
-                    comp, num_features, target_tech_nm, tr)
+            if route_tr or sram_tr:
+                result.area_um2 = num_features * (
+                    (num_tr - sram_tr + route_tr) * tr.tr_area_um2[tier]
+                    + sram_tr * tr.tr_area_um2[1])
             else:
                 result.area_um2 = num_features * num_tr * tr.tr_area_um2[tier]
-                result.area_model = 'tr_ratio'
+            result.area_model = '+'.join(['tr_ratio'] + [t.split(':')[0] for t in tags])
 
             result.total_transistors = int(result.display_count * num_tr)
             result.pct_of_subarray = (result.area_um2 / subarray_area * 100
                                       if subarray_area > 0 else 0)
 
             # Source annotation
-            model_tag = f' [{result.area_model}]' if use_linear else ''
+            model_tag = f" [{'; '.join(tags)}]" if tags else ''
             if result.rtl_module:
                 cpf = comp.get('num_columns_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
@@ -861,12 +961,13 @@ class PimAreaModel:
             lines.append(f"  Mem Cell (F^2):            {self.dram['dram_cell_area_F2']:g} (DRAM config)")
         else:
             lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
-        if self.peripheral_tech_nm:
-            lines.append(f"  Peripheral Tech:           {self.peripheral_tech_nm} nm")
-        if self.model_config_path:
-            lines.append(f"  Area Model:                {os.path.basename(self.model_config_path)}")
-        if self.linear_model is not None:
-            lines.append(f"    {self.linear_model.format_params()}")
+        if self.calib_paths:
+            names = ', '.join(os.path.basename(p) for p in self.calib_paths)
+            lines.append(f"  Calibration:               {names}")
+        if self.sram_rtl_modules:
+            lines.append(f"    SRAM RTL modules: {', '.join(sorted(self.sram_rtl_modules))}")
+        if self.route_model is not None:
+            lines.append(f"    {self.route_model.format_params()}")
         lines.append("")
         return lines
 

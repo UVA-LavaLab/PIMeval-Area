@@ -52,9 +52,9 @@ def parse_results(path):
         if salp_m:
             cur['salp'] = salp_m.group(1).strip()
 
-        model_m = re.search(r'Area Model:\s+(\S+)', line)
-        if model_m:
-            cur['model'] = model_m.group(1).replace('.cfg', '')
+        calib_m = re.search(r'Calibration:\s+(.+)', line)
+        if calib_m:
+            cur['calib'] = [c.strip().replace('.cfg', '') for c in calib_m.group(1).split(',')]
 
         tech_m = re.search(r'Technology Node:\s+(\d+)\s+nm', line)
         if tech_m:
@@ -113,10 +113,18 @@ def format_table(entries):
 
 def format_report(entries):
     """Format entries into a summary report table, grouped by group tag."""
-    models = sorted(set(e.get('model', '?') for e in entries))
+    calib_sets = [set(e.get('calib', [])) for e in entries]
+    common = set.intersection(*calib_sets) if calib_sets else set()
+    some = set.union(*calib_sets) - common if calib_sets else set()
+    parts = []
+    if common:
+        parts.append(', '.join(sorted(common)) + (' (all runs)' if some else ''))
+    if some:
+        parts.append(', '.join(sorted(some)) + ' (some runs)')
+    calib_desc = '; '.join(parts) or 'none'
     lines = []
     lines.append("PIM Area Analysis Summary Report")
-    lines.append(f"Area Model: {', '.join(models)}")
+    lines.append(f"Calibration: {calib_desc}")
     lines.append("=" * 120)
 
     groups = []

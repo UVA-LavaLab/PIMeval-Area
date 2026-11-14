@@ -8,7 +8,7 @@ This repository provides a lightweight yet effective DRAM Processing-in-Memory (
 - Enabling fair comparisons across different PIM architectures on a common DRAM baseline
 - Helping identify mismatches and inconsistencies in prior published results
 
-The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts and netlist complexity features via Yosys synthesis. A data-driven linear regression model, calibrated against Synopsys DC synthesis and ICC2 place-and-route results, predicts circuit area in F^2 from two Yosys-derived features: transistor count and route complexity (sum of fanout capped at 16, squared). Area overhead is then calculated using DRAM dimensions from CACTI. The model supports configurable subarray-level parallelism (SALP), optimistic/pessimistic estimation modes, and multi-technology-node scaling.
+The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts and netlist complexity features via Yosys synthesis. Each logic transistor costs `tr_ratio` times the 1T1C cell area, with separate ratios for near-SA (tier 1) and standard-cell (tier 2) logic. Area overhead is then calculated using DRAM dimensions from a generic DRAM config or from CACTI. The model supports configurable subarray-level parallelism (SALP) and optional calibration configs (tier scaling, per-tier tech nodes, SRAM register files, and an experimental route complexity term calibrated against Synopsys DC synthesis).
 
 ## Analysis Flow
 
@@ -34,7 +34,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
               +---------------------------+
               |   pim_area.py              |
               |   + PIM arch config        |
-              |   + Area model config      |
+              |   + Calib configs (opt.)   |
               |   + SALP parameter         |
               +---------------------------+
                          |
@@ -115,32 +115,42 @@ The DRAM baseline comes from one of two sources. `DRAM=<name>` uses `configs/dra
 Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and column components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Each tier's `tr_ratio` comes from the first available source:
 
 1. `TR_RATIO` (both tiers), `TR_RATIO_T1`, `TR_RATIO_T2` (CLI: `--tr_ratio`, `--tr_ratio_t1`, `--tr_ratio_t2`)
-2. `[tr_ratio]` with `tier1` and optional `tier2` in the model config
-3. CACTI transistor sizes, for CACTI DRAM specs only
+2. `[tr_ratio]` with `tier1` and optional `tier2` in a calibration config
+3. CACTI transistor sizes, for CACTI DRAM specs only (tier 1: min logic transistor; tier 2: min standard-cell transistor)
 4. Default `30`
 
-With a `[linear_model]` model config, tier-2 components with RTL use the calibrated linear model instead.
+### Calibration Configs (optional)
+
+`--calib FILE` (repeatable; `CALIB="<name> ..."` in make) loads optional configs from `configs/calibration/`. Each file switches on one feature, and a section may appear in only one loaded file. Every term is explicit in the component area:
+
+```
+A = count x A_1T1C x ( R[tier] x (N_T - N_sram + route_tr) + R[1] x N_sram )
+R[tier]  = tr_ratio[tier] x scale[tier] x (tier_tech / dram_tech)^2
+```
+
+| Config | Section | Effect |
+|--------|---------|--------|
+| `calib_tier2_6x.cfg` | `[tr_ratio_scale] tier2 = 6.0` | Multiplies the tier-2 ratio from any source; with CACTI specs, 175x (the make default) |
+| `calib_sram_AiM.cfg` | `[sram] rtl_modules = aim_global_buffer` | Sequential transistors of listed modules use the tier-1 area (`N_sram`). CACTI DRAM specs only: it approximates SRAM only with the CACTI-derived tier-1 transistor |
+| `calib_tech_AiM.cfg` | `[tech_node] dram_tech_nm = 18`, `peripheral_tech_nm = 50` | Experimental: per-tier logic node relative to the memory-cell node; tier 1 uses `near_sa_tech_nm` |
+| `calib_route_0p5GHz.cfg`, `calib_route_1GHz.cfg` | `[route_complexity] route_weight = 1.057 / 0.956` | Experimental: adds `route_weight x Sum min(fanout,16)^2` transistor-equivalents (`route_tr`) for components with Yosys results |
+
+The route complexity term comes from the DC regression in `pimarea/calibration/` (interconnect slope / gate slope). It adds routing on top of `tr_ratio`, so with it `tr_ratio` is the transistor-only cost, and a smaller `tr_ratio` than usual applies: a median block gets about 2x. It is not used for paper results.
+
 ### Key Parameters
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
-| `MODEL_CONFIG` | Area model config file (optimistic or pessimistic) | `configs/model/area_model_optimistic.cfg` |
-| `MEM_CELL_FF` | 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
+| `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area | CACTI-derived or `30` |
+| `CALIB` | Optional calibration config names in `configs/calibration/` | `calib_tier2_6x` |
+| `MEM_CELL_FF` | CACTI 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
 Example with custom parameters:
 ```bash
-make analyze-pim MODEL_CONFIG=configs/model/area_model_pessimistic.cfg PIM_SALP=full
+make analyze-pim PIM_SALP=full
+make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_AiM SALP=1 CALIB="calib_sram_AiM calib_tech_AiM"
 ```
-
-### Area Model Configurations
-
-Two pre-calibrated model configurations are provided:
-
-| Config | Gate Slope | Interconnect Slope | P&R Multiplier | Description |
-|--------|-----------|-------------------|----------------|-------------|
-| `area_model_optimistic.cfg` | 0.133 | 0.140 | 1.0x | Based on 0.5 GHz synthesis |
-| `area_model_pessimistic.cfg` | 0.158 | 0.151 | 1.5x | Based on 1 GHz synthesis + P&R overhead |
 
 ## Source Code Organization
 
@@ -156,7 +166,7 @@ configs/
   cacti/                # CACTI configuration files for DRAM and SRAM
   dram/                 # Generic DRAM physical model configs
   dramsim3/             # DRAMsim3 timing config
-  model/                # Area model parameter configs (optimistic/pessimistic)
+  calibration/          # Optional calibration configs (--calib)
   pim/                  # PIM architecture configuration files
 rtl/                    # Verilog RTL modules for PIM components
   common/               #   Shared modules (add/mul int8/16/32, DFF, latch)
@@ -172,7 +182,8 @@ pimarea/                # Python source
   cacti/                    # Optional: CACTI-based DRAM parameter extraction
     cacti_result_analyzer.py  # Parse CACTI output to JSON
     cacti_sram_analyzer.py    # Compare SRAM area across port configs
-  calibration/              # Optional: linear-regression calibration data and scripts
+  calibration/              # Optional: DC/ICC2 calibration data and scripts
+    route_complexity_model.py # Experimental route complexity term ([route_complexity])
     dc_area/                  # DC synthesis area results (0.25-1.5 GHz sweeps)
     icc2_area/                # ICC2 place-and-route area results
     fit_area_model.py         # Linear regression fitting script

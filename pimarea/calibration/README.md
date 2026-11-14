@@ -1,8 +1,14 @@
 # PIM Area Model Calibration
 
-Optional feature: calibration data and scripts for the PIM area linear
-regression model. The inputs are a frozen snapshot — the scripts read no code or
-data outside of this folder. Generated figures go to `results/calibration/`.
+Optional feature: calibration data and the standalone regression scripts that
+produced the values in `configs/calibration/`. The inputs are a frozen snapshot —
+the scripts read no code or data outside of this folder. Generated figures go to
+`results/calibration/`.
+
+At runtime, only the experimental route complexity model
+(`route_complexity_model.py`, `[route_complexity]` in a `--calib` file) uses these
+results: `route_weight` is the interconnect slope divided by the gate slope.
+With it, `tr_ratio` is the transistor-only cost without routing.
 
 ## Directory Structure
 
@@ -21,6 +27,7 @@ pimarea/calibration/
 ├── yosys_features/           Yosys-derived features (transistor counts, fanout)
 │   ├── yosys_analysis.log
 │   └── yosys_analysis_report.log
+├── route_complexity_model.py Runtime route complexity term ([route_complexity])
 ├── fit_area_model.py         Fit gate + interconnect regression at one frequency
 ├── fit_freq_scaling.py       Sweep all frequencies, compare slopes and R^2
 ├── plot_icc2_area.py         Plot ICC2 min routable area vs metal layers

@@ -405,6 +405,13 @@ def main():
     print(f"  Inter: slope = {c1_i:.6f} um^2/fo^2 = {c1_i/(0.022**2):.2f} F^2/fo^2,  R^2 = {r2_i:.4f}")
     print(f"  Total: R^2 = {r2_t:.4f}")
 
+    # Values for configs/calibration/: slopes above are at TARGET_TECH_NM.
+    cell_1t1c_um2 = 6 * (TARGET_TECH_NM / 1000.0) ** 2
+    print(f"\n  Calibration config values:")
+    print(f"    route_weight = inter / gate slope = {c1_i / c1_g:.3f}  ([route_complexity])")
+    print(f"    gate-only tr_ratio = gate slope / 6F^2 1T1C at {TARGET_TECH_NM}nm"
+          f" = {c1_g / cell_1t1c_um2:.1f}")
+
 
 if __name__ == '__main__':
     main()

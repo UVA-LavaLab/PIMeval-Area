@@ -46,27 +46,31 @@ RTL_MODULES := \
 # Usage: make analyze-pim PIM_SALP=1
 PIM_SALP ?= half
 # Logic transistor area / 1T1C cell area. TR_RATIO sets both tiers;
-# TR_RATIO_T1 / TR_RATIO_T2 set one tier. Empty = model config, CACTI-derived,
+# TR_RATIO_T1 / TR_RATIO_T2 set one tier. Empty = calib config, CACTI-derived,
 # or the default (30).
 # Usage: make analyze-pim-single TR_RATIO=20 or TR_RATIO_T1=30 TR_RATIO_T2=60
 TR_RATIO    ?=
 TR_RATIO_T1 ?=
 TR_RATIO_T2 ?=
-# Area model config file (linear + flat model parameters)
-# Options: area_model_optimistic.cfg (default) or area_model_pessimistic.cfg
-# Usage: make analyze-pim MODEL_CONFIG=configs/model/area_model_pessimistic.cfg
-MODEL_CONFIG ?= configs/model/area_model_optimistic.cfg
-# 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM)
+
+# ---- Optional: calibration configs (configs/calibration/<name>.cfg) ----
+# Space-separated names, applied to every run; run-list entries can add more.
+# Usage: make analyze-pim CALIB="calib_tier2_6x calib_route_0p5GHz"
+CALIB ?= calib_tier2_6x
+# ---- Optional: CACTI extraction ----
+# 1T1C memory cell area in F^2 for CACTI specs (4 = CACTI default, 6 = commodity DRAM)
 # Usage: make analyze-pim MEM_CELL_FF=6
 MEM_CELL_FF ?= 6
 
 # =============================================================================
 # PIM Area Analysis Configurations
 # =============================================================================
-# Format: DRAM_CONFIG,PIM_CONFIG,SALP
+# Format: DRAM_CONFIG,PIM_CONFIG,SALP[,CALIB+CALIB...]
 # - DRAM_CONFIG: CACTI config name (without .cfg extension)
 # - PIM_CONFIG: PIM architecture config name (without .cfg extension)
 # - SALP: Uses $(PIM_SALP) variable defined above
+# - CALIB: Optional calibration config names joined by '+', added to $(CALIB)
+#   (calib_sram_AiM is valid only with CACTI DRAM specs, as used here)
 
 # Original Paper Reproduction (each paper's own DRAM config)
 PIM_ANALYSES_ORIGINAL := \
@@ -79,7 +83,7 @@ PIM_ANALYSES_ORIGINAL := \
     cacti_DDR4_8Gb_PIMbench,pim_DRAM_AP_4reg,half \
     cacti_DDR4_8Gb_PIMbench,pim_Fulcrum_int,half \
     cacti_DDR4_8Gb_PIMbench,pim_BankLevel_int,1 \
-    cacti_DDR4_4Gb_AiM,pim_AiM_original,1 \
+    cacti_DDR4_4Gb_AiM,pim_AiM_original,1,calib_tech_AiM+calib_sram_AiM \
 
 # Unified Baseline (DDR4 8Gb)
 PIM_ANALYSES_UNIFIED := \
@@ -93,10 +97,11 @@ PIM_ANALYSES_UNIFIED := \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_Fulcrum_int_fp,$(PIM_SALP) \
     cacti_DDR4_8Gb_x16_3200,pim_BankLevel_int,1 \
-    cacti_DDR4_8Gb_x16_3200,pim_AiM,1 \
+    cacti_DDR4_8Gb_x16_3200,pim_AiM,1,calib_sram_AiM \
 
 # SALP Sensitivity Sweep (DDR4 8Gb, SALP = 1, 2, 4, 8, 16, 32)
 SALP_SWEEP_VALUES := 1 2 4 8 16 32
 SALP_SWEEP_PIMS   := pim_DRISA_1T1C_mixed pim_Fulcrum_int pim_AiM
-PIM_ANALYSES_SALP_SWEEP := $(foreach p,$(SALP_SWEEP_PIMS),$(foreach s,$(SALP_SWEEP_VALUES),cacti_DDR4_8Gb_x16_3200,$(p),$(s)))
+SALP_SWEEP_CALIB_pim_AiM := calib_sram_AiM
+PIM_ANALYSES_SALP_SWEEP := $(foreach p,$(SALP_SWEEP_PIMS),$(foreach s,$(SALP_SWEEP_VALUES),cacti_DDR4_8Gb_x16_3200,$(p),$(s),$(SALP_SWEEP_CALIB_$(p))))
 

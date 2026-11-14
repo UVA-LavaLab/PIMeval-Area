@@ -1,9 +1,10 @@
 """
-Optional feature: DC/ICC2-calibrated linear-regression area model.
+Optional feature: DC/ICC2 calibration data, fitting scripts, and the
+experimental route complexity model.
 
-Active when pim_area.py gets a model config (--model_config) with a
-[linear_model] section.
+The runtime model is active when pim_area.py gets a calibration config
+(--calib) with a [route_complexity] section.
 
-    linear_area_model.py   Runtime area model used by pim_area_model.py
-    fit_*.py, plot_*.py    Offline fitting scripts (see README.md, run_all.sh)
+    route_complexity_model.py   Runtime routing overhead used by pim_area_model.py
+    fit_*.py, plot_*.py         Offline fitting scripts (see README.md, run_all.sh)
 """
