@@ -1,0 +1,30 @@
+# Yosys script (yosys -s <script>)
+# deyuan, 04/2026
+
+log "INFO: Read Verilog"
+read -sv dram_ap_4reg.v
+log "INFO: Set Hierarchy"
+hierarchy
+stat
+log "INFO: Optmization"
+proc
+flatten
+opt_expr
+opt_clean
+check
+opt
+stat
+log "INFO: Map Arithmetic Operations"
+# booth
+alumacc
+opt
+opt_clean
+stat
+log "INFO: Tech Independent Mapping"
+techmap
+stat
+log "INFO: ABC Gate Mapping"
+# Map to: NOT (implicit), NAND, NOR, XOR, XNOR, MUX
+abc -g NAND,NOR,XOR,XNOR,MUX
+stat
+write_blif ../../../results/yosys/dram_ap/dram_ap_4reg/yosys.blif

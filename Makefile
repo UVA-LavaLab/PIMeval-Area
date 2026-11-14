@@ -1,27 +1,17 @@
 # PIMarea - Top-level Makefile
 #
 # Builds the third-party tools (CACTI, Yosys) out of tree into build/ and runs
-# the PIM area flow in src/. The submodules under third_party/ stay clean.
+# the PIM area flow (flow.mk) with outputs in results/.
 #
-# Usage:
-#   make                 - Build tools, then run the full PIMarea flow
-#   make submodules      - Initialize and sync third_party submodules
-#   make tools           - Build CACTI and Yosys into build/ (incremental)
-#   make cacti           - Build CACTI into build/cacti
-#   make yosys           - Build Yosys (includes yosys-abc) into build/yosys
-#   make pimarea         - Run the full PIMarea flow (src/Makefile 'all')
-#   make pimarea-<tgt>   - Run any src/Makefile target, e.g. pimarea-analyze-pim
-#   make clean           - Remove PIMarea results
-#   make clean-tools     - Remove build/
+# Usage: make help
 #
-# Variables on the command line are passed through to src/, e.g.
-#   make pimarea-analyze-pim-single PIM=pim_Fulcrum_int DRAM=cacti_DDR4_8Gb_x16_3200 SALP=16
+# Variables on the command line are passed to the flow, e.g.
+#   make analyze-pim-single PIM=pim_Fulcrum_int DRAM=cacti_DDR4_8Gb_x16_3200 SALP=16
 
 REPO_ROOT   := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 THIRD_PARTY := $(REPO_ROOT)/third_party
 CACTI_DIR   := $(THIRD_PARTY)/cacti
 YOSYS_DIR   := $(THIRD_PARTY)/yosys
-SRC_DIR     := $(REPO_ROOT)/src
 
 BUILD_DIR   := $(REPO_ROOT)/build
 CACTI_BUILD := $(BUILD_DIR)/cacti
@@ -29,79 +19,80 @@ YOSYS_BUILD := $(BUILD_DIR)/yosys
 
 CACTI_BIN   := $(CACTI_BUILD)/cacti
 YOSYS_BIN   := $(YOSYS_BUILD)/yosys
-YOSYS_ABC   := $(YOSYS_BUILD)/yosys-abc
+CACTI       := $(CACTI_BUILD)/cacti.sh
+YOSYS       := $(YOSYS_BIN)
 
 # CACTI build flavor: dbg (-O0, upstream default) or opt (-O3)
 CACTI_TAG ?= dbg
 
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
-.PHONY: all help submodules tools cacti yosys check-tools pimarea pimarea-% \
-        clean clean-tools clean-cacti clean-yosys
+.PHONY: all help submodules tools build-cacti build-yosys clean clean-tools
 
-all:
-	$(MAKE) tools
-	$(MAKE) pimarea
+all: run-cacti run-yosys analyze analyze-sram analyze-pim
 
 help:
-	@echo "PIMarea top-level Makefile"
+	@echo "PIMarea Makefile"
 	@echo ""
 	@echo "Setup:"
-	@echo "  make submodules      - git submodule update --init --recursive"
-	@echo "  make tools           - Build CACTI and Yosys into build/ (JOBS=$(JOBS))"
-	@echo "  make cacti | yosys   - Build one tool (CACTI_TAG=dbg|opt for CACTI)"
+	@echo "  make submodules           - git submodule update --init --recursive"
+	@echo "  make tools                - Build CACTI and Yosys into build/ (JOBS=$(JOBS))"
+	@echo "  make build-cacti          - Build CACTI only (CACTI_TAG=dbg|opt)"
+	@echo "  make build-yosys          - Build Yosys only (includes yosys-abc)"
 	@echo ""
-	@echo "Run (Python 3 environment required):"
-	@echo "  make pimarea         - Full flow: CACTI, Yosys, analysis, SRAM, PIM area"
-	@echo "  make pimarea-<tgt>   - Any src/ target, e.g. pimarea-analyze-pim, pimarea-help"
+	@echo "Run (Python 3 environment required; missing tools are built first):"
+	@echo "  make                      - Run everything: CACTI, Yosys, analysis, SRAM, PIM area"
+	@echo "  make run-cacti            - Run CACTI on all configs/cacti/*.cfg"
+	@echo "  make run-yosys            - Synthesize all RTL modules in rtl/"
+	@echo "  make run-yosys-<fam>/<m>  - Synthesize one module, e.g. run-yosys-aim/aim_bf16_mul"
+	@echo "  make analyze              - Analyze CACTI and Yosys results"
+	@echo "  make analyze-sram         - Compare SRAM area across port configurations"
+	@echo "  make analyze-pim          - Run all predefined PIM area analyses (Makefile.inc)"
+	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<cacti> SALP=<n>"
+	@echo ""
+	@echo "PIM analysis parameters:"
+	@echo "  PIM_SALP=<half|full|N>    - Subarray-level parallelism (default: $(PIM_SALP))"
+	@echo "  MODEL_CONFIG=<path>       - Area model config (default: $(MODEL_CONFIG))"
+	@echo "  MEM_CELL_FF=<4|6>         - 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: $(MEM_CELL_FF))"
 	@echo ""
 	@echo "Clean:"
-	@echo "  make clean           - Remove PIMarea results (src/results_*)"
-	@echo "  make clean-tools     - Remove tool builds (build/)"
+	@echo "  make clean                - Remove results/"
+	@echo "  make clean-tools          - Remove build/"
 
 submodules:
 	git -C $(REPO_ROOT) submodule sync --recursive
 	git -C $(REPO_ROOT) submodule update --init --recursive
 
-tools: cacti yosys
+tools: build-cacti build-yosys
 
 # cacti.mk builds into obj_$(TAG)/ relative to the current directory, so run it
 # from build/cacti with VPATH pointing at the sources. CACTI reads tech_params/
 # and contention.dat from its working directory, and cacti.sh cds to its own
 # directory, so build/cacti gets its own copy of cacti.sh plus data links.
-cacti:
+build-cacti:
 	@mkdir -p $(CACTI_BUILD)/obj_$(CACTI_TAG)
 	$(MAKE) -C $(CACTI_BUILD) -f $(CACTI_DIR)/cacti.mk TAG=$(CACTI_TAG) VPATH=$(CACTI_DIR) -j$(JOBS)
 	@ln -sfn $(CACTI_DIR)/tech_params $(CACTI_BUILD)/tech_params
 	@ln -sf $(CACTI_DIR)/contention.dat $(CACTI_BUILD)/contention.dat
 	@cp -f $(CACTI_DIR)/cacti.sh $(CACTI_BUILD)/cacti.sh
 
-yosys:
+build-yosys:
 	@mkdir -p $(YOSYS_BUILD)
 	$(MAKE) -C $(YOSYS_BUILD) -f $(YOSYS_DIR)/Makefile -j$(JOBS)
 
-check-tools:
-	@test -x $(CACTI_BIN) || { echo "Error: $(CACTI_BIN) not found. Run 'make cacti'."; exit 1; }
-	@test -x $(YOSYS_BIN) || { echo "Error: $(YOSYS_BIN) not found. Run 'make yosys'."; exit 1; }
-	@test -x $(YOSYS_ABC) || { echo "Error: $(YOSYS_ABC) not found. Run 'make yosys'."; exit 1; }
-
-# 'all' builds tools first; pimarea alone only checks that they exist, so a run
+# Flow rules depend on these order-only, so a run builds a missing tool but
 # does not pay for Yosys's up-to-date scan. Rerun 'make tools' after updating
 # a submodule.
-pimarea: check-tools
-	$(MAKE) -C $(SRC_DIR) BUILD_DIR=$(BUILD_DIR)
+$(CACTI_BIN):
+	$(MAKE) build-cacti
 
-pimarea-%: check-tools
-	$(MAKE) -C $(SRC_DIR) BUILD_DIR=$(BUILD_DIR) $*
+$(YOSYS_BIN):
+	$(MAKE) build-yosys
+
+include $(REPO_ROOT)/flow.mk
 
 clean:
-	$(MAKE) -C $(SRC_DIR) clean
+	rm -rf $(RESULTS_DIR)
 
 clean-tools:
 	rm -rf $(BUILD_DIR)
-
-clean-cacti:
-	rm -rf $(CACTI_BUILD)
-
-clean-yosys:
-	rm -rf $(YOSYS_BUILD)

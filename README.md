@@ -20,13 +20,13 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
      [CACTI]                                [Yosys]
         |                                      |
         v                                      v
-  results_cacti/*.log                   results_yosys/*/*/yosys.log
+  results/cacti/*.log                   results/yosys/*/*/yosys.log
         |                                      |
         v                                      v
   [analyze_cacti_results.py]         [analyze_yosys_blif.py]
         |                                      |
         v                                      v
-  results_analysis/*.json             results_analysis/yosys_analysis.log
+  results/analysis/*.json             results/analysis/yosys_analysis.log
         |                                      |
         +----------------+   +-----------------+
                          |   |
@@ -39,8 +39,8 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
               +---------------------------+
                          |
                          v
-              results_analysis/pim_area_results.log
-              results_analysis/pim_area_report.log
+              results/analysis/pim_area_results.log
+              results/analysis/pim_area_report.log
 ```
 
 ## Supported PIM Architectures
@@ -74,31 +74,31 @@ CACTI and Yosys are git submodules under `third_party/`. From the repository roo
 ```bash
 make submodules   # Initialize and sync third_party/cacti and third_party/yosys
 make tools        # Build CACTI and Yosys into build/ (incremental; JOBS=<n> to override)
-make pimarea      # Run all: CACTI, Yosys, analysis, SRAM, and PIM area
-make              # Same as 'make tools' followed by 'make pimarea'
-make help         # Show top-level targets
+make              # Run all: CACTI, Yosys, analysis, SRAM, and PIM area (builds missing tools)
+make help         # Show all targets and parameters
 ```
 
 Rerun `make submodules` and `make tools` after pulling a commit that updates a submodule; the flow uses CACTI options that older CACTI builds do not support.
 
 ### Individual Targets
 
-Any `src/Makefile` target can be run from the root as `make pimarea-<target>`, or directly inside `src/`:
 ```bash
-make pimarea-cacti          # Run CACTI on all configs
-make pimarea-yosys          # Run Yosys synthesis on all RTL modules
-make pimarea-analyze        # Run CACTI and Yosys analysis scripts
-make pimarea-analyze-sram   # Compare SRAM area across port configurations
-make pimarea-analyze-pim    # Run all predefined PIM area analyses
-make pimarea-help           # Show all src/ targets and parameters
-make clean                  # Remove all generated results
+make build-cacti            # Build CACTI only
+make build-yosys            # Build Yosys only
+make run-cacti              # Run CACTI on all configs/cacti/*.cfg
+make run-yosys              # Synthesize all RTL modules in rtl/
+make run-yosys-aim/aim_bf16_mul   # Synthesize one RTL module
+make analyze                # Analyze CACTI and Yosys results
+make analyze-sram           # Compare SRAM area across port configurations
+make analyze-pim            # Run all predefined PIM area analyses
+make clean                  # Remove generated results (results/)
 make clean-tools            # Remove tool builds (build/)
 ```
 
 ### Single PIM Analysis
 
 ```bash
-make pimarea-analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
+make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 ```
 
 ### Key Parameters
@@ -106,12 +106,12 @@ make pimarea-analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
-| `MODEL_CONFIG` | Area model config file (optimistic or pessimistic) | `configs_model/area_model_optimistic.cfg` |
+| `MODEL_CONFIG` | Area model config file (optimistic or pessimistic) | `configs/model/area_model_optimistic.cfg` |
 | `MEM_CELL_FF` | 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
 Example with custom parameters:
 ```bash
-make pimarea-analyze-pim MODEL_CONFIG=configs_model/area_model_pessimistic.cfg PIM_SALP=full
+make analyze-pim MODEL_CONFIG=configs/model/area_model_pessimistic.cfg PIM_SALP=full
 ```
 
 ### Area Model Configurations
@@ -126,38 +126,40 @@ Two pre-calibrated model configurations are provided:
 ## Source Code Organization
 
 ```
-Makefile                # Top-level: build tools, run the flow in src/
+Makefile                # Top-level: tool builds, targets, includes flow.mk
+flow.mk                 # Analysis flow rules (CACTI runs, synthesis, area analysis)
+Makefile.inc            # Configuration lists (RTL modules, PIM analyses)
 third_party/
   cacti/                # CACTI submodule (DRAM area and timing)
   yosys/                # Yosys submodule (synthesis, includes ABC)
 build/                  # CACTI and Yosys builds (generated)
-src/
-  Makefile              # Analysis flow (CACTI runs, synthesis, area analysis)
-  Makefile.inc          # Configuration lists (RTL modules, PIM analyses)
-  configs_cacti/        # CACTI configuration files for DRAM and SRAM
-  configs_model/        # Area model parameter configs (optimistic/pessimistic)
-  configs_pim_arch/     # PIM architecture configuration files
-  pim_rtl/              # Verilog RTL modules for PIM components
-    common/             #   Shared modules (add/mul int8/16/32, DFF, latch)
-    aim/                #   AiM-specific modules
-    drisa/              #   DRISA-specific modules
-    dram_ap/            #   DRAM-AP logic unit
-    fulcrum/            #   Fulcrum-specific modules
-  scripts/              # Python analysis scripts
-    analyze_cacti_results.py   # Parse CACTI output to JSON
-    analyze_yosys_blif.py      # Extract transistor counts and netlist features
-    analyze_pim_area.py        # Calculate PIM area overhead (main script)
-    analyze_sram_area.py       # Compare SRAM area across port configs
-    generate_pim_report.py     # Generate summary report table
-  calibration/          # Frozen calibration data and scripts
-    dc_area/            #   DC synthesis area results (0.25-1.5 GHz sweeps)
-    icc2_area/          #   ICC2 place-and-route area results
-    fit_area_model.py   #   Linear regression fitting script
-    fit_freq_scaling.py #   Frequency scaling analysis script
-    plot_icc2_area.py   #   ICC2 area visualization script
-  results_cacti/        # Generated CACTI output logs
-  results_yosys/        # Generated Yosys synthesis logs and BLIF files
-  results_analysis/     # Analysis results (JSON, Yosys features, PIM area)
+configs/
+  cacti/                # CACTI configuration files for DRAM and SRAM
+  dramsim3/             # DRAMsim3 timing config
+  model/                # Area model parameter configs (optimistic/pessimistic)
+  pim/                  # PIM architecture configuration files
+rtl/                    # Verilog RTL modules for PIM components
+  common/               #   Shared modules (add/mul int8/16/32, DFF, latch)
+  aim/                  #   AiM-specific modules
+  drisa/                #   DRISA-specific modules
+  dram_ap/              #   DRAM-AP logic unit
+  fulcrum/              #   Fulcrum-specific modules
+scripts/                # Python analysis scripts
+  analyze_cacti_results.py   # Parse CACTI output to JSON
+  analyze_yosys_blif.py      # Extract transistor counts and netlist features
+  analyze_pim_area.py        # Calculate PIM area overhead (main script)
+  analyze_sram_area.py       # Compare SRAM area across port configs
+  generate_pim_report.py     # Generate summary report table
+calibration/            # Frozen calibration data and scripts
+  dc_area/              #   DC synthesis area results (0.25-1.5 GHz sweeps)
+  icc2_area/            #   ICC2 place-and-route area results
+  fit_area_model.py     #   Linear regression fitting script
+  fit_freq_scaling.py   #   Frequency scaling analysis script
+  plot_icc2_area.py     #   ICC2 area visualization script
+results/                # Generated outputs (git-ignored)
+  cacti/                #   CACTI output logs
+  yosys/                #   Yosys synthesis logs and BLIF files
+  analysis/             #   Analysis results (JSON, Yosys features, PIM area)
 ```
 
 ## Contact
