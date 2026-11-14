@@ -209,7 +209,8 @@ __marimo__/
 # CACTI
 *.cfg.out
 
-# PIMarea generated results
+# PIMarea tool builds and generated results
+/build/
 src/results_*/
 
 # MacOS

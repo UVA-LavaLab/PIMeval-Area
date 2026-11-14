@@ -18,9 +18,10 @@ ifndef REPO_ROOT
 $(error "Not inside a git repository")
 endif
 
-# Tools
-CACTI      := $(REPO_ROOT)/third_party/cacti/cacti.sh
-YOSYS      := $(REPO_ROOT)/third_party/yosys/yosys
+# Tools (built by the top-level Makefile into build/)
+BUILD_DIR  ?= $(REPO_ROOT)/build
+CACTI      := $(BUILD_DIR)/cacti/cacti.sh
+YOSYS      := $(BUILD_DIR)/yosys/yosys
 
 # Directories (relative to src/)
 SRC_DIR          := $(REPO_ROOT)/src

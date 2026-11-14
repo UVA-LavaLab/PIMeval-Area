@@ -73,7 +73,7 @@ cd PIMarea
 CACTI and Yosys are git submodules under `third_party/`. From the repository root:
 ```bash
 make submodules   # Initialize and sync third_party/cacti and third_party/yosys
-make tools        # Build CACTI and Yosys (incremental; JOBS=<n> to override)
+make tools        # Build CACTI and Yosys into build/ (incremental; JOBS=<n> to override)
 make pimarea      # Run all: CACTI, Yosys, analysis, SRAM, and PIM area
 make              # Same as 'make tools' followed by 'make pimarea'
 make help         # Show top-level targets
@@ -92,7 +92,7 @@ make pimarea-analyze-sram   # Compare SRAM area across port configurations
 make pimarea-analyze-pim    # Run all predefined PIM area analyses
 make pimarea-help           # Show all src/ targets and parameters
 make clean                  # Remove all generated results
-make clean-tools            # Clean CACTI and Yosys builds
+make clean-tools            # Remove tool builds (build/)
 ```
 
 ### Single PIM Analysis
@@ -130,6 +130,7 @@ Makefile                # Top-level: build tools, run the flow in src/
 third_party/
   cacti/                # CACTI submodule (DRAM area and timing)
   yosys/                # Yosys submodule (synthesis, includes ABC)
+build/                  # CACTI and Yosys builds (generated)
 src/
   Makefile              # Analysis flow (CACTI runs, synthesis, area analysis)
   Makefile.inc          # Configuration lists (RTL modules, PIM analyses)
