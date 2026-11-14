@@ -23,7 +23,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
   results/cacti/*.log                   results/yosys/*/*/yosys.log
         |                                      |
         v                                      v
-  [analyze_cacti_results.py]         [analyze_yosys_blif.py]
+  [cacti_result_analyzer.py]         [yosys_blif_analyzer.py]
         |                                      |
         v                                      v
   results/cacti/*.json                results/analysis/yosys_analysis.log
@@ -32,7 +32,7 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
                          |   |
                          v   v
               +---------------------------+
-              |   analyze_pim_area.py      |
+              |   pim_area.py              |
               |   + PIM arch config        |
               |   + Area model config      |
               |   + SALP parameter         |
@@ -152,22 +152,25 @@ rtl/                    # Verilog RTL modules for PIM components
   drisa/                #   DRISA-specific modules
   dram_ap/              #   DRAM-AP logic unit
   fulcrum/              #   Fulcrum-specific modules
-scripts/                # Python analysis scripts
-  analyze_cacti_results.py   # Parse CACTI output to JSON
-  analyze_yosys_blif.py      # Extract transistor counts and netlist features
-  analyze_pim_area.py        # Calculate PIM area overhead (main script)
-  analyze_sram_area.py       # Compare SRAM area across port configs
-  generate_pim_report.py     # Generate summary report table
-calibration/            # Frozen calibration data and scripts
-  dc_area/              #   DC synthesis area results (0.25-1.5 GHz sweeps)
-  icc2_area/            #   ICC2 place-and-route area results
-  fit_area_model.py     #   Linear regression fitting script
-  fit_freq_scaling.py   #   Frequency scaling analysis script
-  plot_icc2_area.py     #   ICC2 area visualization script
+pim_area.py             # Main entry: PIM area analysis for one setup
+pimarea/                # Python source
+  pim_area_model.py         # PIM area model (core)
+  yosys_blif_analyzer.py    # Extract transistor counts and netlist features
+  pim_report_generator.py   # Generate summary report table
+  cacti/                    # Optional: CACTI-based DRAM parameter extraction
+    cacti_result_analyzer.py  # Parse CACTI output to JSON
+    cacti_sram_analyzer.py    # Compare SRAM area across port configs
+  calibration/              # Optional: linear-regression calibration data and scripts
+    dc_area/                  # DC synthesis area results (0.25-1.5 GHz sweeps)
+    icc2_area/                # ICC2 place-and-route area results
+    fit_area_model.py         # Linear regression fitting script
+    fit_freq_scaling.py       # Frequency scaling analysis script
+    plot_icc2_area.py         # ICC2 area visualization script
 results/                # Generated outputs (git-ignored)
   cacti/                #   CACTI runs: logs, .cfg.out, parsed JSON and summaries
   yosys/                #   Yosys synthesis logs and BLIF files
   analysis/             #   Analysis results (Yosys features, SRAM, PIM area)
+  calibration/          #   Calibration figures
 ```
 
 ## Contact

@@ -230,7 +230,7 @@ def main():
         print(f"  {r['freq']:7.2f}G  {gn:10.4f}  {in_:10.4f}  {tn:10.4f}")
 
     # --- Plots ---
-    fig_dir = os.path.join(script_dir, 'figures')
+    fig_dir = os.path.normpath(os.path.join(script_dir, '..', '..', 'results', 'calibration'))
     os.makedirs(fig_dir, exist_ok=True)
 
     freqs = [r['freq'] for r in results]

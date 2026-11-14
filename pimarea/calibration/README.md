@@ -1,13 +1,13 @@
 # PIM Area Model Calibration
 
-Self-contained calibration data and scripts for the PIM area linear regression
-model. This folder is a frozen snapshot — it does not depend on any code or data
-outside of itself.
+Optional feature: calibration data and scripts for the PIM area linear
+regression model. The inputs are a frozen snapshot — the scripts read no code or
+data outside of this folder. Generated figures go to `results/calibration/`.
 
 ## Directory Structure
 
 ```
-calibration/
+pimarea/calibration/
 ├── dc_area/                  DC synthesis area results (14nm, 6 frequencies)
 │   ├── result_area_0p25GHz.txt
 │   ├── result_area_0p5GHz.txt
@@ -21,7 +21,6 @@ calibration/
 ├── yosys_features/           Yosys-derived features (transistor counts, fanout)
 │   ├── yosys_analysis.log
 │   └── yosys_analysis_report.log
-├── figures/                  Generated plots (not checked in)
 ├── fit_area_model.py         Fit gate + interconnect regression at one frequency
 ├── fit_freq_scaling.py       Sweep all frequencies, compare slopes and R^2
 ├── plot_icc2_area.py         Plot ICC2 min routable area vs metal layers
@@ -57,7 +56,7 @@ DC results at 14nm are scaled to 22nm via (22/14)² ≈ 2.469.
 ## Usage
 
 ```bash
-cd calibration
+cd pimarea/calibration
 ./run_all.sh
 ```
 
@@ -77,4 +76,4 @@ python3 fit_freq_scaling.py --max-freq 1.5
 python3 plot_icc2_area.py
 ```
 
-Output figures are saved to `figures/`.
+Output figures are saved to `results/calibration/` at the repo root.

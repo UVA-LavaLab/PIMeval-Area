@@ -13,10 +13,10 @@ configurations. The DRAM specification is either a generic DRAM physical
 model (configs/dram/*.cfg) or a CACTI result (results/cacti/*.json).
 
 Usage:
-    analyze_pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
+    pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
 
 Example:
-    analyze_pim_area.py \
+    pim_area.py \
         -dram_spec results/cacti/cacti_DDR4_4Gb_DRISA_1T1C.json \
         -pim_spec configs/pim/pim_DRISA_1T1C_nor.cfg \
         -salp 1
@@ -835,7 +835,7 @@ class PimAreaModel:
                 # Model sequential logic (flip-flops) at tier-1 density.
                 # One flip-flop (12T) at tier-1 ≈ 12 × ~47 F² ≈ 564 F²/bit,
                 # which aligns with CACTI 1Mb SRAM 2R1W area (~548 F²/bit).
-                # Please see analyze_sram_area.py for more details.
+                # Please see cacti/cacti_sram_analyzer.py for more details.
                 seq_tr = comp['seq_transistors']
                 comb_tr = num_tr - seq_tr
                 assert comb_tr >= 0, (

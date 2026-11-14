@@ -217,7 +217,7 @@ def main():
     ax2.grid(True, alpha=0.3)
 
     fig.tight_layout()
-    fig_dir = os.path.join(script_dir, 'figures')
+    fig_dir = os.path.normpath(os.path.join(script_dir, '..', '..', 'results', 'calibration'))
     os.makedirs(fig_dir, exist_ok=True)
     out_lin = os.path.join(fig_dir, f'area_regression{suffix}.pdf')
     fig.savefig(out_lin, dpi=300, bbox_inches='tight')

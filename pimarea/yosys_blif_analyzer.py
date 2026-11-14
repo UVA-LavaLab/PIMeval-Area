@@ -9,10 +9,10 @@ For each module directory under results/yosys/, parses:
 Produces a single combined result file with both transistor and complexity data.
 
 Usage:
-    analyze_yosys_blif.py <result_dir> [result_dir2 ...]
-    analyze_yosys_blif.py results/yosys/common/add_int32
-    analyze_yosys_blif.py results/yosys/common/* results/yosys/aim/*
-    analyze_yosys_blif.py results/yosys/*/* -o results/analysis/yosys_analysis.log
+    yosys_blif_analyzer.py <result_dir> [result_dir2 ...]
+    yosys_blif_analyzer.py results/yosys/common/add_int32
+    yosys_blif_analyzer.py results/yosys/common/* results/yosys/aim/*
+    yosys_blif_analyzer.py results/yosys/*/* -o results/analysis/yosys_analysis.log
 
 Author: Deyuan Guo
 Date: 04/2026

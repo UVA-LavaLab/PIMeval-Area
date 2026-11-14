@@ -8,7 +8,8 @@
 # Directories
 CONFIGS_DIR      := $(REPO_ROOT)/configs
 RTL_DIR          := $(REPO_ROOT)/rtl
-SCRIPTS_DIR      := $(REPO_ROOT)/scripts
+PIMAREA_DIR      := $(REPO_ROOT)/pimarea
+PIM_AREA         := $(REPO_ROOT)/pim_area.py
 CACTI_CFG_DIR    := $(CONFIGS_DIR)/cacti
 DRAM_CFG_DIR     := $(CONFIGS_DIR)/dram
 PIM_CFG_DIR      := $(CONFIGS_DIR)/pim
@@ -78,7 +79,7 @@ analyze-cacti: $(CACTI_LOGS)
 	@for log in $(CACTI_LOGS); do \
 		name=$$(basename $$log .log); \
 		echo "  -> $$name"; \
-		python3 $(SCRIPTS_DIR)/analyze_cacti_results.py $$log -o $(CACTI_OUT_DIR)/$$name >> $(ANALYZE_CACTI_LOG) 2>&1 || echo "[$$name: No results]" >> $(ANALYZE_CACTI_LOG); \
+		python3 $(PIMAREA_DIR)/cacti/cacti_result_analyzer.py $$log -o $(CACTI_OUT_DIR)/$$name >> $(ANALYZE_CACTI_LOG) 2>&1 || echo "[$$name: No results]" >> $(ANALYZE_CACTI_LOG); \
 	done
 	@echo "  Log: $(ANALYZE_CACTI_LOG)"
 
@@ -87,7 +88,7 @@ YOSYS_ANALYSIS_LOG := $(ANALYSIS_OUT_DIR)/yosys_analysis.log
 analyze-yosys: $(YOSYS_BLIFS)
 	@echo "=== Yosys Analysis (transistors + netlist features) ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@python3 $(SCRIPTS_DIR)/analyze_yosys_blif.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(YOSYS_ANALYSIS_LOG)
+	@python3 $(PIMAREA_DIR)/yosys_blif_analyzer.py $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)) -o $(YOSYS_ANALYSIS_LOG)
 	@echo "  Results: $(YOSYS_ANALYSIS_LOG)"
 
 # SRAM area analysis (compare port configurations)
@@ -98,7 +99,7 @@ SRAM_REPORT  := $(ANALYSIS_OUT_DIR)/sram_area_report.log
 analyze-sram: $(SRAM_LOGS)
 	@echo "=== SRAM Area Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@python3 $(SCRIPTS_DIR)/analyze_sram_area.py $(SRAM_LOGS) -o $(SRAM_REPORT)
+	@python3 $(PIMAREA_DIR)/cacti/cacti_sram_analyzer.py $(SRAM_LOGS) -o $(SRAM_REPORT)
 	@echo "  Report: $(SRAM_REPORT)"
 
 # PIM area analysis (requires CACTI and Yosys results)
@@ -125,7 +126,7 @@ define run_pim_group
 		echo "  -> $$pim ($$dram, SALP=$$salp) [$(2)]"; \
 		if [ -f $(DRAM_CFG_DIR)/$$dram.cfg ]; then spec=$(DRAM_CFG_DIR)/$$dram.cfg; \
 		else spec=$(CACTI_OUT_DIR)/$$dram.json; fi; \
-		python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
+		python3 $(PIM_AREA) \
 			-dram_spec $$spec \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
 			-yosys_results $(YOSYS_ANALYSIS_LOG) \
@@ -143,7 +144,7 @@ analyze-pim: analyze-cacti analyze-yosys
 	$(call run_pim_group,$(PIM_ANALYSES_ORIGINAL),original)
 	$(call run_pim_group,$(PIM_ANALYSES_UNIFIED),unified)
 	$(call run_pim_group,$(PIM_ANALYSES_SALP_SWEEP),salp_sweep)
-	@python3 $(SCRIPTS_DIR)/generate_pim_report.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
+	@python3 $(PIMAREA_DIR)/pim_report_generator.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
 	@echo "  Results: $(PIM_AREA_RESULTS)"
 	@echo "  Report:  $(PIM_AREA_REPORT)"
 
@@ -158,7 +159,7 @@ analyze-pim-single: analyze-cacti analyze-yosys
 	@echo "=== PIM Area Analysis (single) ==="
 	@echo "  -> $(PIM) ($(DRAM), SALP=$(SALP))"
 	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@python3 $(SCRIPTS_DIR)/analyze_pim_area.py \
+	@python3 $(PIM_AREA) \
 		-dram_spec $(call dram_spec,$(DRAM)) \
 		-pim_spec $(PIM_CFG_DIR)/$(PIM).cfg \
 		-yosys_results $(YOSYS_ANALYSIS_LOG) \

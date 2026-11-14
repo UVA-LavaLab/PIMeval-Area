@@ -167,7 +167,7 @@ if __name__ == '__main__':
     axes[-1].set_xlabel('Max Routing Metal Layer', fontsize=9)
 
     fig.tight_layout(h_pad=0.8)
-    fig_dir = os.path.join(script_dir, 'figures')
+    fig_dir = os.path.normpath(os.path.join(script_dir, '..', '..', 'results', 'calibration'))
     os.makedirs(fig_dir, exist_ok=True)
     out_path = os.path.join(fig_dir, 'icc2_area.pdf')
     fig.savefig(out_path, bbox_inches='tight')

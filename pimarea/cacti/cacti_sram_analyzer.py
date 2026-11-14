@@ -6,7 +6,7 @@ Parses CACTI output for "ram" type configs and reports total area,
 area per bit, and F^2 per bit for comparison across port configurations.
 
 Usage:
-    analyze_sram_area.py <cacti_log1> [<cacti_log2> ...]
+    cacti_sram_analyzer.py <cacti_log1> [<cacti_log2> ...]
 
 Author: Deyuan Guo
 Date: 04/2026

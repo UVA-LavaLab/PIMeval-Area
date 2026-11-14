@@ -39,6 +39,6 @@ python3 plot_icc2_area.py
 echo ""
 
 echo "============================================"
-echo " Done. Figures saved in figures/"
+echo " Done. Figures saved in results/calibration/"
 echo "============================================"
-ls -la figures/*.pdf 2>/dev/null || echo "  (no PDFs generated)"
+ls -la ../../results/calibration/*.pdf 2>/dev/null || echo "  (no PDFs generated)"

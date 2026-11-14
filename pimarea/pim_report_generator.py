@@ -7,7 +7,7 @@ Parses pim_area_results.log and produces a compact table showing
 area overhead at subarray, bank, and die levels for each analysis.
 
 Usage:
-    generate_pim_report.py <results_log> [-o <report_file>]
+    pim_report_generator.py <results_log> [-o <report_file>]
 
 Author: Deyuan Guo
 Date: 04/2026
