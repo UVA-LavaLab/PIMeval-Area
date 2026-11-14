@@ -209,5 +209,8 @@ __marimo__/
 # CACTI
 *.cfg.out
 
+# PIMarea generated results
+src/results_*/
+
 # MacOS
 .DS_Store

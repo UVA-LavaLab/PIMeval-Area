@@ -70,42 +70,35 @@ git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMarea.git
 cd PIMarea
 ```
 
-Build CACTI:
+CACTI and Yosys are git submodules under `third_party/`. From the repository root:
 ```bash
-cd cacti
-make -j
-cd ..
+make submodules   # Initialize and sync third_party/cacti and third_party/yosys
+make tools        # Build CACTI and Yosys (incremental; JOBS=<n> to override)
+make pimarea      # Run all: CACTI, Yosys, analysis, SRAM, and PIM area
+make              # Same as 'make tools' followed by 'make pimarea'
+make help         # Show top-level targets
 ```
 
-Build Yosys:
-```bash
-cd yosys
-make -j
-cd ..
-```
-
-Run the analysis:
-```bash
-cd src/
-make              # Run all: CACTI, Yosys, analysis, SRAM, and PIM area
-make help         # Show all available targets and parameters
-```
+Rerun `make submodules` and `make tools` after pulling a commit that updates a submodule; the flow uses CACTI options that older CACTI builds do not support.
 
 ### Individual Targets
 
+Any `src/Makefile` target can be run from the root as `make pimarea-<target>`, or directly inside `src/`:
 ```bash
-make cacti          # Run CACTI on all configs
-make yosys          # Run Yosys synthesis on all RTL modules
-make analyze        # Run CACTI and Yosys analysis scripts
-make analyze-sram   # Compare SRAM area across port configurations
-make analyze-pim    # Run all predefined PIM area analyses
-make clean          # Remove all generated files
+make pimarea-cacti          # Run CACTI on all configs
+make pimarea-yosys          # Run Yosys synthesis on all RTL modules
+make pimarea-analyze        # Run CACTI and Yosys analysis scripts
+make pimarea-analyze-sram   # Compare SRAM area across port configurations
+make pimarea-analyze-pim    # Run all predefined PIM area analyses
+make pimarea-help           # Show all src/ targets and parameters
+make clean                  # Remove all generated results
+make clean-tools            # Clean CACTI and Yosys builds
 ```
 
 ### Single PIM Analysis
 
 ```bash
-make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
+make pimarea-analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 ```
 
 ### Key Parameters
@@ -118,7 +111,7 @@ make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 
 Example with custom parameters:
 ```bash
-make analyze-pim MODEL_CONFIG=configs_model/area_model_pessimistic.cfg PIM_SALP=full
+make pimarea-analyze-pim MODEL_CONFIG=configs_model/area_model_pessimistic.cfg PIM_SALP=full
 ```
 
 ### Area Model Configurations
@@ -133,8 +126,12 @@ Two pre-calibrated model configurations are provided:
 ## Source Code Organization
 
 ```
+Makefile                # Top-level: build tools, run the flow in src/
+third_party/
+  cacti/                # CACTI submodule (DRAM area and timing)
+  yosys/                # Yosys submodule (synthesis, includes ABC)
 src/
-  Makefile              # Main build script
+  Makefile              # Analysis flow (CACTI runs, synthesis, area analysis)
   Makefile.inc          # Configuration lists (RTL modules, PIM analyses)
   configs_cacti/        # CACTI configuration files for DRAM and SRAM
   configs_model/        # Area model parameter configs (optimistic/pessimistic)

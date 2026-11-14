@@ -1,6 +1,6 @@
 [submodule "cacti"]
-	path = cacti
+	path = third_party/cacti
 	url = https://github.com/deyuan/cacti.git
 [submodule "yosys"]
-	path = yosys
+	path = third_party/yosys
 	url = https://github.com/YosysHQ/yosys.git
