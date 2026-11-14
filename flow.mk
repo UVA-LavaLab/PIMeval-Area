@@ -105,7 +105,7 @@ analyze-sram: $(SRAM_LOGS)
 # PIM area analysis (requires CACTI and Yosys results)
 # Usage:
 #   make analyze-pim                    - Run all predefined PIM configs
-#   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n>  - Run single config
+#   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n> [TR_RATIO=<r>]  - Run single config
 #
 # PIM analysis configurations are defined in Makefile.inc
 PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
@@ -114,6 +114,11 @@ PIM_AREA_REPORT  := $(ANALYSIS_OUT_DIR)/pim_area_report.log
 # A DRAM name resolves to a generic DRAM config, configs/dram/<name>.cfg, if
 # one exists, and otherwise to the CACTI result, results/cacti/<name>.json.
 dram_spec = $(if $(wildcard $(DRAM_CFG_DIR)/$(1).cfg),$(DRAM_CFG_DIR)/$(1).cfg,$(CACTI_OUT_DIR)/$(1).json)
+
+# Optional tr_ratio overrides (see Makefile.inc)
+TR_RATIO_ARGS := $(if $(TR_RATIO),--tr_ratio $(TR_RATIO)) \
+                 $(if $(TR_RATIO_T1),--tr_ratio_t1 $(TR_RATIO_T1)) \
+                 $(if $(TR_RATIO_T2),--tr_ratio_t2 $(TR_RATIO_T2))
 
 # Helper macro: run a group of PIM analyses
 # $(1) = list of DRAM,PIM,SALP entries, $(2) = group tag
@@ -132,7 +137,7 @@ define run_pim_group
 			-yosys_results $(YOSYS_ANALYSIS_LOG) \
 			-salp $$salp \
 			--model_config $(MODEL_CONFIG) \
-			--mem_cell_ff $(MEM_CELL_FF) >> $(PIM_AREA_RESULTS) 2>&1; \
+			--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) >> $(PIM_AREA_RESULTS) 2>&1; \
 		echo "" >> $(PIM_AREA_RESULTS); \
 	done
 endef
@@ -165,5 +170,5 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		-yosys_results $(YOSYS_ANALYSIS_LOG) \
 		-salp $(SALP) \
 		--model_config $(MODEL_CONFIG) \
-		--mem_cell_ff $(MEM_CELL_FF) > $(PIM_AREA_SINGLE) 2>&1
+		--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) > $(PIM_AREA_SINGLE) 2>&1
 	@echo "  Results: $(PIM_AREA_SINGLE)"

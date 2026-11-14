@@ -12,6 +12,13 @@ components based on a DRAM specification and PIM architecture
 configurations. The DRAM specification is either a generic DRAM physical
 model (configs/dram/*.cfg) or a CACTI result (results/cacti/*.json).
 
+Each component's logic area is N_T x tr_ratio x A_1T1C, where tr_ratio is the
+area of one logic transistor in multiples of the 1T1C cell area. Components
+are tier 1 (near-SA logic; default for row/column components) or tier 2
+(standard-cell logic; default for subarray/bank components), set with
+'tier = 1|2' in the PIM config. Both tiers use the same tr_ratio unless set
+separately (--tr_ratio_t1, --tr_ratio_t2, or [tr_ratio] in --model_config).
+
 Optional features, imported only when used:
     cacti/cacti_dram_parser.py         CACTI JSON DRAM specs (-dram_spec *.json)
     calibration/linear_area_model.py   Linear-regression area model
@@ -42,10 +49,11 @@ import re
 import sys
 
 # =============================================================================
-# Default values (fallbacks when CACTI data is unavailable)
+# Default values
 # =============================================================================
-DEFAULT_LOGIC_TR_1T1C_RATIO = 12.0      # Logic transistor area / 1T1C cell area
-DEFAULT_STD_LOGIC_TR_1T1C_RATIO = 45.0  # Std logic transistor area / 1T1C cell area
+DEFAULT_TR_RATIO = 30.0                 # Logic transistor area / 1T1C cell area, both tiers
+# Component types whose logic defaults to tier 1 (near-SA); others default to tier 2
+TIER1_TYPES = ('row_specific', 'column_specific', 'dual_contact_cell')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
 
@@ -106,40 +114,30 @@ class DramSpec:
 
 
 class TransistorModel:
-    """Transistor area model for PIM logic on DRAM, in F^2 units."""
+    """Logic transistor area per tier. tr_ratio is the area of one logic
+    transistor in multiples of the 1T1C cell area (the nominal cell footprint).
+    Tier 1 is logic next to the sense amplifiers; tier 2 is standard-cell logic."""
+
+    TIER_LABELS = {1: 'Tier 1 (near-SA) tr_ratio:', 2: 'Tier 2 (std. logic) tr_ratio:'}
 
     def __init__(self):
-        self.logic_tr_F2 = 0.0         # Row/col near-array peripheral, in F^2
-        self.std_logic_tr_F2 = 0.0     # Standard cell, in F^2
-        self.F2_um2 = 0.0              # F^2 to um^2 conversion factor
         self.cell_area_F2 = 0.0        # 1T1C cell area in F^2
-        self.sa_tr_area_factor = 1.0
-        self.std_tr_area_factor = 4.0
-        self.logic_tr_source = 'CACTI'    # 'CACTI', 'Config', or 'Default'
-        self.std_logic_tr_source = 'CACTI'
+        self.F2_um2 = 0.0              # F^2 to um^2 conversion factor
+        self.tr_ratio = {1: 0.0, 2: 0.0}
+        self.tr_area_um2 = {1: 0.0, 2: 0.0}
+        self.source = {1: '', 2: ''}   # 'CLI', 'Model config', 'CACTI', or 'Default'
+        self.detail_lines = []         # Extra report lines (CACTI transistor sizes)
 
     def format_lines(self):
         """Format transistor area model as report lines."""
-        raw_sa_um2 = self.logic_tr_F2 * self.F2_um2
-        raw_std_um2 = self.std_logic_tr_F2 * self.F2_um2
-        raw_sa_eq = self.logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
-        raw_std_eq = self.std_logic_tr_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
-        eff_sa_F2 = self.logic_tr_F2 * self.sa_tr_area_factor
-        eff_std_F2 = self.std_logic_tr_F2 * self.std_tr_area_factor
-        eff_sa_um2 = eff_sa_F2 * self.F2_um2
-        eff_std_um2 = eff_std_F2 * self.F2_um2
-        eff_sa_eq = eff_sa_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
-        eff_std_eq = eff_std_F2 / self.cell_area_F2 if self.cell_area_F2 > 0 else 0
+        cell_um2 = self.cell_area_F2 * self.F2_um2
         lines = []
         lines.append("Transistor Area Model:")
-        sa_label = f"{self.logic_tr_source} Min Logic Tr (INV/2):"
-        std_label = f"{self.std_logic_tr_source} Min Std-H Logic Tr:"
-        lines.append(f"  {sa_label:<36}{self.logic_tr_F2:>8.2f} F^2  ({raw_sa_um2:.6f} um^2, Equiv. 1T1C {raw_sa_eq:.2f})")
-        lines.append(f"  {std_label:<36}{self.std_logic_tr_F2:>8.2f} F^2  ({raw_std_um2:.6f} um^2, Equiv. 1T1C {raw_std_eq:.2f})")
-        lines.append(f"  Scale Factor (Near-SA):             {self.sa_tr_area_factor:>8.1f} x")
-        lines.append(f"  Scale Factor (Std. Logic):          {self.std_tr_area_factor:>8.1f} x")
-        lines.append(f"  Est. Near-SA Logic Tr:              {eff_sa_F2:>8.2f} F^2  ({eff_sa_um2:.6f} um^2, Equiv. 1T1C {eff_sa_eq:.2f})")
-        lines.append(f"  Est. Std Logic Tr (w/ Phys. Impl.): {eff_std_F2:>8.2f} F^2  ({eff_std_um2:.6f} um^2, Equiv. 1T1C {eff_std_eq:.2f})")
+        lines.append(f"  {'1T1C Cell Area:':<36}{self.cell_area_F2:>8.2f} F^2  ({cell_um2:.6f} um^2)")
+        for tier in (1, 2):
+            lines.append(f"  {self.TIER_LABELS[tier]:<36}{self.tr_ratio[tier]:>8.2f}"
+                         f"      ({self.tr_area_um2[tier]:.6f} um^2, {self.source[tier]})")
+        lines += self.detail_lines
         lines.append("")
         return lines
 
@@ -155,9 +153,10 @@ class PimComponentResult:
         'dual_contact_cell': 'DCC',
     }
 
-    def __init__(self, name, comp_type):
+    def __init__(self, name, comp_type, tier):
         self.name = name
         self.comp_type = comp_type
+        self.tier = tier
         self.display_type = self.DISPLAY_TYPE.get(comp_type, comp_type)
         self.num_features = 0.0        # Per subarray (amortized for higher_level)
         self.display_count = 0         # Actual instance count for display
@@ -175,13 +174,13 @@ class PimComponentResult:
         """Format one component row for the PIM components table."""
         if self.is_dcc:
             if self.dcc_note == '2x cell area':
-                return (f"  {self.name:<20} {self.display_type:<6}"
+                return (f"  {self.name:<20} {self.display_type:<6} {'-':<3}"
                         f" {'(2x cell area)':>22}"
                         f"  {self.area_um2:>10.2f} um^2"
                         f" ({self.pct_of_subarray:>5.2f}%)")
-            return (f"  {self.name:<20} {self.display_type:<6}"
+            return (f"  {self.name:<20} {self.display_type:<6} {'-':<3}"
                     f" {'(no area impact)':>22}")
-        return (f"  {self.name:<20} {self.display_type:<6}"
+        return (f"  {self.name:<20} {self.display_type:<6} {'T' + str(self.tier):<3}"
                 f" {self.display_count:>6.0f} x {self.num_transistors:>5}T"
                 f" = {self.total_transistors:>8}T"
                 f"  {self.area_um2:>10.2f} um^2"
@@ -247,9 +246,15 @@ class PimAreaModel:
         self.output_path = ''
         self.salp = 1
         self.salp_str = '1'
+        self.mem_cell_ff = 4
+
+        # tr_ratio per tier from the CLI and the model config (None = not set)
+        self.tr_ratio_cli = {1: None, 2: None}
+        self.tr_ratio_config = {1: None, 2: None}
+
+        # CACTI transistor-size factors, used only for CACTI-derived tr_ratio
         self.sa_tr_area_factor = 1.0
         self.std_tr_area_factor = 4.0
-        self.mem_cell_ff = 4
 
         # DRAM parameters (from a generic DRAM config or raw from CACTI JSON)
         self.dram_source = 'cacti'   # 'generic' or 'cacti'
@@ -265,10 +270,6 @@ class PimAreaModel:
             'cell_area_mm2': 0.0,
             'core_area_mm2': 0.0,
             'die_area_mm2': 0.0,
-            'logic_tr_area_um2': 0.0,
-            'std_logic_tr_area_um2': 0.0,
-            'logic_tr_F2': 0.0,
-            'std_logic_tr_F2': 0.0,
         }
 
         # PIM architecture
@@ -317,6 +318,13 @@ class PimAreaModel:
                             help='Yosys transistor results file (default: auto-detect)')
         parser.add_argument('-salp', type=str, default='1',
                             help='Subarray-level parallelism: N, half, or full (default: 1)')
+        parser.add_argument('--tr_ratio', type=float, default=None,
+                            help='Logic transistor area / 1T1C cell area, for both tiers '
+                                 f'(default: model config, CACTI-derived, or {DEFAULT_TR_RATIO:g})')
+        parser.add_argument('--tr_ratio_t1', type=float, default=None,
+                            help='tr_ratio for tier-1 (near-SA) logic; overrides --tr_ratio')
+        parser.add_argument('--tr_ratio_t2', type=float, default=None,
+                            help='tr_ratio for tier-2 (standard-cell) logic; overrides --tr_ratio')
         parser.add_argument('--model_config', type=str, default='',
                             help='Area model config file (e.g., configs/model/area_model_optimistic.cfg)')
         parser.add_argument('--mem_cell_ff', type=int, default=4,
@@ -334,6 +342,13 @@ class PimAreaModel:
         self.mem_cell_ff = parsed.mem_cell_ff
         self.output_path = parsed.output
 
+        for tier, value in ((1, parsed.tr_ratio_t1), (2, parsed.tr_ratio_t2)):
+            if value is None:
+                value = parsed.tr_ratio
+            if value is not None and value <= 0:
+                parser.error(f"tr_ratio for tier {tier} must be positive, got {value:g}")
+            self.tr_ratio_cli[tier] = value
+
         if parsed.model_config:
             self.load_model_config(parsed.model_config)
 
@@ -350,6 +365,14 @@ class PimAreaModel:
 
         config = configparser.ConfigParser()
         config.read(config_path)
+
+        if config.has_section('tr_ratio'):
+            tier1 = config.getfloat('tr_ratio', 'tier1', fallback=None)
+            tier2 = config.getfloat('tr_ratio', 'tier2', fallback=tier1)
+            for tier, value in ((1, tier1), (2, tier2)):
+                if value is not None and value <= 0:
+                    raise ValueError(f"{config_path}: [tr_ratio] tier{tier} must be positive")
+                self.tr_ratio_config[tier] = value
 
         if config.has_section('linear_model'):
             from .calibration.linear_area_model import LinearAreaModel
@@ -431,9 +454,6 @@ class PimAreaModel:
         self.dram['cell_area_mm2'] = cell_area_mm2
         self.dram['core_area_mm2'] = core_area_mm2
         self.dram['die_area_mm2'] = die_area_mm2
-        # Optional; 0 selects the defaults in compute_transistor_model()
-        self.dram['logic_tr_F2'] = get('transistor', 'logic_tr_F2', fallback=0.0)
-        self.dram['std_logic_tr_F2'] = get('transistor', 'std_logic_tr_F2', fallback=0.0)
 
     def read_yosys_results(self):
         """Read Yosys transistor counts and netlist features from log file."""
@@ -479,10 +499,15 @@ class PimAreaModel:
             elif section.startswith('component:'):
                 name = section.split(':', 1)[1]
                 comp_type = config.get(section, 'type', fallback='unknown')
+                default_tier = 1 if comp_type in TIER1_TYPES else 2
+                tier = config.getint(section, 'tier', fallback=default_tier)
+                if tier not in (1, 2):
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] tier must be 1 or 2, got {tier}")
 
                 component = {
                     'name': name,
                     'type': comp_type,
+                    'tier': tier,
                     'num_transistors': 0,
                 }
 
@@ -635,34 +660,39 @@ class PimAreaModel:
         self.dram_scaled = self.build_dram_spec()
 
     def compute_transistor_model(self):
-        """Create TransistorModel from the active DramSpec."""
+        """Resolve tr_ratio per tier and create the TransistorModel.
+        Sources, highest priority first: CLI, model config [tr_ratio],
+        CACTI-derived (CACTI DRAM specs only), DEFAULT_TR_RATIO."""
         spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
 
         model = TransistorModel()
         model.F2_um2 = spec.F2_um2
         model.cell_area_F2 = spec.cell_area_F2
+        cell_um2 = spec.cell_area_F2 * spec.F2_um2
 
+        cacti_area_um2 = {1: 0.0, 2: 0.0}
+        cacti_lines = {1: [], 2: []}
         if self.dram_source == 'cacti':
             from .cacti import cacti_dram_parser
-            logic_tr_F2, std_logic_tr_F2 = cacti_dram_parser.transistor_sizes_F2(
-                self.dram, spec.F2_um2)
-        else:
-            logic_tr_F2 = self.dram.get('logic_tr_F2', 0.0)
-            std_logic_tr_F2 = self.dram.get('std_logic_tr_F2', 0.0)
+            cacti_area_um2, cacti_lines = cacti_dram_parser.derived_tr_area_um2(
+                self.dram, spec.F2_um2, self.sa_tr_area_factor, self.std_tr_area_factor)
 
-        if logic_tr_F2 <= 0:
-            logic_tr_F2 = spec.cell_area_F2 * DEFAULT_LOGIC_TR_1T1C_RATIO
-        model.logic_tr_F2 = logic_tr_F2
-
-        if std_logic_tr_F2 <= 0:
-            std_logic_tr_F2 = spec.cell_area_F2 * DEFAULT_STD_LOGIC_TR_1T1C_RATIO
-
-        model.std_logic_tr_F2 = std_logic_tr_F2
-        if self.dram_source == 'generic':
-            model.logic_tr_source = 'Config' if self.dram['logic_tr_F2'] > 0 else 'Default'
-            model.std_logic_tr_source = 'Config' if self.dram['std_logic_tr_F2'] > 0 else 'Default'
-        model.sa_tr_area_factor = self.sa_tr_area_factor
-        model.std_tr_area_factor = self.std_tr_area_factor
+        for tier in (1, 2):
+            if self.tr_ratio_cli[tier] is not None:
+                ratio, source = self.tr_ratio_cli[tier], 'CLI'
+            elif self.tr_ratio_config[tier] is not None:
+                ratio, source = self.tr_ratio_config[tier], 'Model config'
+            elif cacti_area_um2[tier] > 0:
+                model.tr_area_um2[tier] = cacti_area_um2[tier]
+                model.tr_ratio[tier] = cacti_area_um2[tier] / cell_um2
+                model.source[tier] = 'CACTI'
+                model.detail_lines += cacti_lines[tier]
+                continue
+            else:
+                ratio, source = DEFAULT_TR_RATIO, 'Default'
+            model.tr_ratio[tier] = ratio
+            model.tr_area_um2[tier] = ratio * cell_um2
+            model.source[tier] = source
 
         self.tr_model = model
 
@@ -688,7 +718,8 @@ class PimAreaModel:
             comp_type = comp['type']
             num_tr = comp['num_transistors']
 
-            result = PimComponentResult(name, comp_type)
+            tier = comp['tier']
+            result = PimComponentResult(name, comp_type, tier)
             result.num_transistors = num_tr
             result.rtl_module = comp.get('rtl_module', '')
 
@@ -745,22 +776,18 @@ class PimAreaModel:
             else:
                 result.display_count = num_features
 
-            # Transistor area depends on component placement and model
+            # Transistor area: tr_ratio of the component's tier, or the
+            # optional linear model for tier-2 components with RTL features
             use_linear = (self.linear_model is not None
                           and self.linear_model.applies_to(comp))
 
-            if comp_type in ('row_specific', 'column_specific'):
-                tr_area = tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
-                result.area_um2 = num_features * num_tr * tr_area
-                result.area_model = 'flat'
-            elif use_linear:
+            if use_linear:
                 target_tech_nm = self.peripheral_tech_nm or self.dram['tech_size_nm']
                 result.area_um2, result.area_model = self.linear_model.component_area_um2(
                     comp, num_features, target_tech_nm, tr)
             else:
-                tr_area = tr.std_logic_tr_F2 * tr.F2_um2 * tr.std_tr_area_factor
-                result.area_um2 = num_features * num_tr * tr_area
-                result.area_model = 'flat'
+                result.area_um2 = num_features * num_tr * tr.tr_area_um2[tier]
+                result.area_model = 'tr_ratio'
 
             result.total_transistors = int(result.display_count * num_tr)
             result.pct_of_subarray = (result.area_um2 / subarray_area * 100
@@ -836,14 +863,10 @@ class PimAreaModel:
             lines.append(f"  Mem Cell (F^2):            {self.mem_cell_ff}")
         if self.peripheral_tech_nm:
             lines.append(f"  Peripheral Tech:           {self.peripheral_tech_nm} nm")
-        if self.linear_model is not None:
+        if self.model_config_path:
             lines.append(f"  Area Model:                {os.path.basename(self.model_config_path)}")
+        if self.linear_model is not None:
             lines.append(f"    {self.linear_model.format_params()}")
-            lines.append(f"    Flat:   sa_factor={self.sa_tr_area_factor:.1f} "
-                         f"std_factor={self.std_tr_area_factor:.1f}")
-        else:
-            lines.append(f"  SA Tr Area Factor:         {self.sa_tr_area_factor}")
-            lines.append(f"  Std Tr Area Factor:        {self.std_tr_area_factor}")
         lines.append("")
         return lines
 

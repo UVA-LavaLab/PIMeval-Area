@@ -45,6 +45,13 @@ RTL_MODULES := \
 # PIM SALP can be half, full, or a specific integer
 # Usage: make analyze-pim PIM_SALP=1
 PIM_SALP ?= half
+# Logic transistor area / 1T1C cell area. TR_RATIO sets both tiers;
+# TR_RATIO_T1 / TR_RATIO_T2 set one tier. Empty = model config, CACTI-derived,
+# or the default (30).
+# Usage: make analyze-pim-single TR_RATIO=20 or TR_RATIO_T1=30 TR_RATIO_T2=60
+TR_RATIO    ?=
+TR_RATIO_T1 ?=
+TR_RATIO_T2 ?=
 # Area model config file (linear + flat model parameters)
 # Options: area_model_optimistic.cfg (default) or area_model_pessimistic.cfg
 # Usage: make analyze-pim MODEL_CONFIG=configs/model/area_model_pessimistic.cfg

@@ -10,7 +10,8 @@ See the LICENSE file in the root of this repository for more details.
 Optional feature, used by pim_area_model.py when -dram_spec is a CACTI JSON
 file (results/cacti/cacti_*.json, written by cacti_result_analyzer.py).
 The functions fill and update the same DRAM dict that a generic DRAM config
-fills, so the rest of the area model is shared.
+fills, so the rest of the area model is shared. Unless a tr_ratio is given,
+the per-tier logic transistor area is derived from CACTI transistor sizes.
 
 Author: Deyuan Guo
 Date: 02/15/2026
@@ -112,3 +113,23 @@ def transistor_sizes_F2(dram, F2_um2):
     if std_logic_tr_F2 <= 0 and dram['std_logic_tr_area_um2'] > 0 and F2_um2 > 0:
         std_logic_tr_F2 = dram['std_logic_tr_area_um2'] / F2_um2
     return logic_tr_F2, std_logic_tr_F2
+
+
+def derived_tr_area_um2(dram, F2_um2, sa_tr_area_factor, std_tr_area_factor):
+    """Per-tier logic transistor area from CACTI transistor sizes:
+    tier 1 = min logic transistor x sa_tr_area_factor,
+    tier 2 = min std-cell transistor x std_tr_area_factor.
+    Returns ({tier: area_um2}, {tier: report lines}); area is 0 where CACTI
+    gives no transistor size."""
+    logic_tr_F2, std_logic_tr_F2 = transistor_sizes_F2(dram, F2_um2)
+    area_um2 = {1: 0.0, 2: 0.0}
+    lines = {1: [], 2: []}
+    if logic_tr_F2 > 0:
+        area_um2[1] = logic_tr_F2 * F2_um2 * sa_tr_area_factor
+        lines[1].append(f"  {'CACTI Min Logic Tr (INV/2):':<36}{logic_tr_F2:>8.2f} F^2"
+                        f"  x {sa_tr_area_factor:.1f} (sa_tr_area_factor) for tier 1")
+    if std_logic_tr_F2 > 0:
+        area_um2[2] = std_logic_tr_F2 * F2_um2 * std_tr_area_factor
+        lines[2].append(f"  {'CACTI Min Std-H Logic Tr:':<36}{std_logic_tr_F2:>8.2f} F^2"
+                        f"  x {std_tr_area_factor:.1f} (std_tr_area_factor) for tier 2")
+    return area_um2, lines

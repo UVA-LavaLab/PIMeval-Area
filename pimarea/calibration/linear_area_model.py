@@ -15,9 +15,9 @@ regressions in this folder (fit_area_model.py):
     inter_area = inter_slope x Sum(min(fanout, 16)^2)
     tech_scale = (target_tech_nm / synthesis_tech_nm)^2
 
-It applies to subarray-level and higher-level components that have Yosys
-netlist features. With sram_based_reg_file, sequential transistors use the
-near-SA logic transistor area instead (linear+sram).
+It applies to tier-2 components that have Yosys netlist features. With
+sram_based_reg_file, sequential transistors use the tier-1 logic transistor
+area instead (linear+sram).
 
 Author: Deyuan Guo
 Date: 02/15/2026
@@ -35,8 +35,7 @@ class LinearAreaModel:
 
     def applies_to(self, comp):
         """True if the component is modeled by the linear model."""
-        return (comp['type'] not in ('row_specific', 'column_specific')
-                and 'fo2_capped' in comp)
+        return comp['tier'] == 2 and 'fo2_capped' in comp
 
     def uses_sram_regfile(self, comp):
         """True if the component's sequential logic is modeled as SRAM-like."""
@@ -45,7 +44,7 @@ class LinearAreaModel:
 
     def component_area_um2(self, comp, num_features, target_tech_nm, tr):
         """Area of num_features instances of comp, in um^2.
-        tr is the TransistorModel for the near-SA logic transistor area.
+        tr is the TransistorModel for the tier-1 logic transistor area.
         Returns (area_um2, model_name)."""
         num_tr = comp['num_transistors']
         tech_scale = (target_tech_nm / self.synthesis_tech_nm) ** 2
@@ -59,7 +58,7 @@ class LinearAreaModel:
             assert comb_tr >= 0, (
                 f"Component '{comp['name']}': seq_transistors ({seq_tr})"
                 f" exceeds total transistors ({num_tr})")
-            seq_area = seq_tr * tr.logic_tr_F2 * tr.F2_um2 * tr.sa_tr_area_factor
+            seq_area = seq_tr * tr.tr_area_um2[1]
             gate_area = self.gate_slope * comb_tr * tech_scale
             inter_area = self.inter_slope * comp['fo2_capped'] * tech_scale
             comb_area = self.pnr_multiplier * (gate_area + inter_area)
