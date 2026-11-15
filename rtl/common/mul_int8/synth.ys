@@ -7,7 +7,7 @@ read -sv mul_int8.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
-log "INFO: Optmization"
+log "INFO: Optimization"
 proc
 flatten
 opt_expr

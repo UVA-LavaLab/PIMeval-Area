@@ -6,7 +6,7 @@ read -sv aim_global_buffer.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
-log "INFO: Optmization"
+log "INFO: Optimization"
 proc
 memory
 flatten

@@ -7,7 +7,7 @@ read -sv fulcrum_regfile.v
 log "INFO: Set Hierarchy"
 hierarchy -top fulcrum_regfile
 stat
-log "INFO: Optmization"
+log "INFO: Optimization"
 proc
 flatten
 opt_expr

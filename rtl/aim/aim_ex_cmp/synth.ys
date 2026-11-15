@@ -6,7 +6,7 @@ read -sv aim_ex_cmp.v
 log "INFO: Set Hierarchy"
 hierarchy
 stat
-log "INFO: Optmization"
+log "INFO: Optimization"
 proc
 flatten
 opt_expr

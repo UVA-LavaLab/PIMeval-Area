@@ -7,7 +7,7 @@ read -sv fulcrum_fp_add32.v
 log "INFO: Set Hierarchy"
 hierarchy -top fulcrum_fp_add32
 stat
-log "INFO: Optmization"
+log "INFO: Optimization"
 proc
 flatten
 opt_expr
