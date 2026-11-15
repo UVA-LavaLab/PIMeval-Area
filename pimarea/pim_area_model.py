@@ -254,11 +254,11 @@ class PimComponentResult:
         self.tier = tier
         self.category = category
         self.display_type = self.DISPLAY_TYPE.get(comp_type, comp_type)
-        self.num_features = 0.0        # Per subarray (amortized for higher_level)
+        self.num_features = 0.0        # Per subarray (per bank for higher_level)
         self.display_count = 0         # Actual instance count for display
         self.num_transistors = 0       # Transistors per feature
         self.total_transistors = 0     # display_count * num_transistors
-        self.area_um2 = 0.0           # Per subarray
+        self.area_um2 = 0.0           # Per subarray (per bank for higher_level)
         self.pct_of_subarray = 0.0
         self.rtl_module = ''
         self.tr_source_note = ''
@@ -297,6 +297,7 @@ class AreaSummary:
         self.salp = 1
         self.salp_str = '1'
         self.num_banks = 0
+        self.has_bank_level = False
 
     def format_lines(self):
         """Format area summary table with subarray/bank/die levels."""
@@ -323,6 +324,10 @@ class AreaSummary:
                          f"  {pim:>14.2f}"
                          f"  {total:>16.2f}"
                          f"  {pct:>12.4f}")
+        if self.has_bank_level:
+            lines.append("  Subarray: one-subarray equivalent, with all bank-level hardware in one"
+                         " subarray.")
+            lines.append("  Bank, Die: bank-level hardware counted once per bank.")
         lines.append("")
         return lines
 
@@ -933,7 +938,6 @@ class PimAreaModel:
 
         rows = spec.rows_in_subarray
         bitlines = spec.bitlines_per_subarray
-        num_subarrays = spec.num_subarrays_per_bank
         num_banks = spec.num_banks
         subarray_area = spec.subarray_area_um2
         subarray_cell_area = spec.subarray_cell_area_um2
@@ -994,10 +998,12 @@ class PimAreaModel:
                 else:
                     num_features = comp.get('num_features_per_subarray', 1)
             elif comp_type == 'higher_level':
+                # One-subarray equivalent: all bank-level hardware is attributed
+                # to one subarray; the bank and die totals count it once per bank.
                 if per_bank > 0:
-                    num_features = per_bank / num_subarrays
+                    num_features = per_bank
                 elif per_rank > 0:
-                    num_features = per_rank / (num_subarrays * num_banks)
+                    num_features = per_rank / num_banks
                     result.display_type = 'die'
                 else:
                     num_features = 0
@@ -1055,7 +1061,7 @@ class PimAreaModel:
             self.total_pim_per_subarray_um2 += result.area_um2
 
             if comp_type == 'higher_level':
-                self.total_bank_level_um2 += result.area_um2 * num_subarrays
+                self.total_bank_level_um2 += result.area_um2
             else:
                 self.total_subarray_level_um2 += result.area_um2
 
@@ -1069,6 +1075,7 @@ class PimAreaModel:
         summary.salp = self.salp
         summary.salp_str = self.salp_str
         summary.num_banks = spec.num_banks
+        summary.has_bank_level = any(res.comp_type == 'higher_level' for res in self.pim_results)
 
         summary.subarray_baseline_um2 = spec.subarray_area_um2
         summary.subarray_pim_um2 = self.total_pim_per_subarray_um2
@@ -1115,7 +1122,7 @@ class PimAreaModel:
 
     def format_per_bitline(self):
         """Format added transistors per bitline: subarray-level by category,
-        bank-level units as one total averaged over the subarray bitlines."""
+        bank-level hardware as one total per bank over one subarray's bitlines."""
         spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
         bitlines = spec.bitlines_per_subarray
         by_category = {}
@@ -1124,7 +1131,7 @@ class PimAreaModel:
             if res.is_dcc:
                 continue
             if res.comp_type == 'higher_level':
-                bank_tr += res.num_features * spec.num_subarrays_per_bank * res.num_transistors
+                bank_tr += res.num_features * res.num_transistors
             else:
                 key = res.category or 'uncategorized'
                 by_category[key] = by_category.get(key, 0.0) + res.num_features * res.num_transistors
@@ -1137,7 +1144,7 @@ class PimAreaModel:
             lines.append(f"  {'subarray-level total':<24} {sum(by_category.values()) / bitlines:>10.2f}")
         if bank_tr:
             lines.append(f"  {'bank-level unit':<24} {bank_tr / bitlines:>10.2f}"
-                         f"  (per bank, averaged over {bitlines} bitlines)")
+                         f"  (per bank over one subarray's {bitlines} bitlines)")
         if len(lines) == 1:
             lines.append("  (none)")
         lines.append("")
@@ -1203,7 +1210,7 @@ class PimAreaModel:
             bank_level = res.comp_type == 'higher_level'
             tr_per_subarray = res.num_features * res.num_transistors
             if bank_level:
-                tr_bank = tr_per_subarray * num_subarrays
+                tr_bank = tr_per_subarray
                 bank_level_tr += tr_bank
             else:
                 tr_bank = tr_per_subarray * self.salp
