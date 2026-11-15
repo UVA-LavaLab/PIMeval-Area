@@ -1,6 +1,9 @@
 // Fulcrum 32-bit Floating Point Multiplier (IEEE 754 single precision)
 // Based on GearBoxRTL/floatMultiplier.v
 // Reference: https://github.com/MarziehLenjani/GearBoxRTL
+// Kept as in GearBoxRTL: i_e/i_m are assigned only on the normalize path, so
+// Yosys infers 56 latches (448 T of 21,968 T). The impact is small; see
+// fulcrum_fp_add32.v.
 
 module fulcrum_fp_mul32 (
   input  [31:0] a,

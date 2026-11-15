@@ -1,6 +1,11 @@
 // Fulcrum 32-bit Floating Point Adder (IEEE 754 single precision)
 // Based on GearBoxRTL/floatAdder.v
 // Reference: https://github.com/MarziehLenjani/GearBoxRTL
+// Kept as in GearBoxRTL: some regs are not assigned on every path of the
+// always block, so Yosys infers 67 latches (536 T of 14,332 T) and logic loops
+// through them, which inflate the reported max logic depth (337; 108 when
+// fully combinational). Fixing it lowers Fulcrum INT+FP by about 0.1 T per
+// bitline on 8192 bitlines (with fulcrum_fp_mul32).
 
 module fulcrum_fp_add32 (
   input  [31:0] a,

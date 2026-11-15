@@ -174,7 +174,7 @@ class DramSpec:
         lines.append(f"  Rows per Subarray:         {self.rows_in_subarray:>12}")
         lines.append(f"  Bitlines per Subarray:     {self.bitlines_per_subarray:>12}")
         lines.append(f"  Subarrays per Bank:        {self.num_subarrays_per_bank:>12}")
-        lines.append(f"  Banks per Rank:            {self.num_banks:>12}")
+        lines.append(f"  Banks per Die:             {self.num_banks:>12}")
         if self.cacti_derived_cell_um2 is not None and self.cacti_derived_cell_F2 is not None:
             lines.append(f"  CACTI-derived 1T1C:        {self.cacti_derived_cell_um2:>12.6f} um^2 ({self.cacti_derived_cell_F2} F^2)")
         lines.append(f"  Area Hierarchy:")
@@ -432,9 +432,9 @@ class PimAreaModel:
         parser.add_argument('--keep', choices=('subarrays', 'capacity'), default='subarrays',
                             help='With --rows/--bitlines, keep subarrays per bank (capacity changes) '
                                  'or bank capacity (subarray count changes) (default: subarrays)')
-        parser.add_argument('--mem_cell_ff', type=int, default=4,
+        parser.add_argument('--mem_cell_ff', type=int, default=6,
                             help='1T1C memory cell area in F^2 for CACTI specs; 4 = CACTI default, '
-                                 '6 = commodity DRAM (default: 4). Ignored for generic DRAM configs.')
+                                 '6 = commodity DRAM (default: 6). Ignored for generic DRAM configs.')
         parser.add_argument('-o', '--output', type=str, default='',
                             help='Output file path (default: stdout)')
         parser.add_argument('--json', type=str, default='',
@@ -669,7 +669,7 @@ class PimAreaModel:
         if not os.path.exists(self.pim_spec_path):
             raise FileNotFoundError(f"PIM spec file not found: {self.pim_spec_path}")
 
-        config = configparser.ConfigParser()
+        config = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
         config.read(self.pim_spec_path)
 
         for section in config.sections():
@@ -724,8 +724,10 @@ class PimAreaModel:
                         if rtl_module in self.yosys_seq_transistors:
                             component['seq_transistors'] = self.yosys_seq_transistors[rtl_module]
                     else:
-                        print(f"Warning: RTL module '{rtl_module}' not found in Yosys results",
-                              file=sys.stderr)
+                        raise ValueError(f"{self.pim_spec_path}: [{section}] rtl_module"
+                                         f" '{rtl_module}' is not in the Yosys results"
+                                         f" ({self.yosys_results_path or 'none given'});"
+                                         f" add it to RTL_MODULES and run 'make analyze-yosys'")
                 elif config.has_option(section, 'num_transistors_per_feature'):
                     component['num_transistors'] = config.getint(section, 'num_transistors_per_feature')
                 elif config.has_option(section, 'sram_bits'):
@@ -796,8 +798,12 @@ class PimAreaModel:
 
         if self.salp < 1 or self.salp > num_subarrays:
             raise ValueError(f"SALP must be between 1 and {num_subarrays}")
-        if self.salp > num_subarrays // 2 and self.salp_str not in ('half', 'full'):
-            print(f"Warning: High SALP ({self.salp}) may not be feasible for open-bitline DRAM",
+        if self.salp_str == 'half' and num_subarrays % 2:
+            print(f"Warning: SALP half of an odd {num_subarrays} subarrays per bank rounds down"
+                  f" to {self.salp}", file=sys.stderr)
+        if self.salp > num_subarrays // 2:
+            print(f"Warning: SALP {self.salp} of {num_subarrays} subarrays exceeds alternate"
+                  f" subarrays, which may not be feasible for open-bitline DRAM",
                   file=sys.stderr)
 
     def build_dram_spec(self):
@@ -964,6 +970,7 @@ class PimAreaModel:
                                               if subarray_area > 0 else 0)
                     result.dcc_note = '2x cell area'
                     self.total_pim_per_subarray_um2 += result.area_um2
+                    self.total_subarray_level_um2 += result.area_um2
                 else:
                     result.dcc_note = 'no area impact'
                 self.pim_results.append(result)
