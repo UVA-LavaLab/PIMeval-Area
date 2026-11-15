@@ -58,7 +58,7 @@ help:
 	@echo "PIM analysis parameters:"
 	@echo "  PIM_SALP=<half|full|N>    - Subarray-level parallelism (default: $(PIM_SALP))"
 	@echo "  TR_RATIO, TR_RATIO_T1/T2  - Logic transistor area / 1T1C cell area (default: 30)"
-	@echo "  ROWS, COLUMNS, KEEP       - What-if subarray shape for analyze-pim-single; KEEP=subarrays|capacity"
+	@echo "  ROWS, BITLINES, KEEP      - What-if subarray shape for analyze-pim-single; KEEP=subarrays|capacity"
 	@echo "  Optional:"
 	@echo "  CALIB=\"<name> ...\"        - Calibration configs in configs/calibration/ (default: none)"
 	@echo "  MEM_CELL_FF=<4|6>         - CACTI 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: $(MEM_CELL_FF))"

@@ -35,7 +35,7 @@ def read_cacti_dram_spec(dram_spec_path, dram):
     dram['dram_cell_area_um2'] = derived.get('dram_cell_area_um2', 0.0)
     dram['num_banks'] = params.get('num_banks', 8)
     dram['rows_in_subarray'] = params.get('rows_in_subarray', 1024)
-    dram['columns_in_subarray'] = params.get('page_size_bits', 8192)
+    dram['bitlines_per_subarray'] = params.get('page_size_bits', 8192)
     dram['cell_area_mm2'] = params.get('dram_cell_area_mm2', 0.0)
     dram['core_area_mm2'] = params.get('dram_core_area_mm2', 0.0)
     dram['die_area_mm2'] = params.get('dram_area_per_die_mm2', 0.0)
@@ -47,12 +47,12 @@ def read_cacti_dram_spec(dram_spec_path, dram):
     total_size_Gb = params.get('total_memory_size_Gb', 8.0)
     dram['total_size_Gb'] = total_size_Gb
     total_bits = total_size_Gb * 1024 * 1024 * 1024
-    bits_per_subarray = dram['rows_in_subarray'] * dram['columns_in_subarray']
+    bits_per_subarray = dram['rows_in_subarray'] * dram['bitlines_per_subarray']
     if dram['num_banks'] <= 0 or bits_per_subarray <= 0:
         raise ValueError(
             f"Invalid DRAM spec: num_banks={dram['num_banks']},"
             f" rows={dram['rows_in_subarray']},"
-            f" columns={dram['columns_in_subarray']}")
+            f" bitlines={dram['bitlines_per_subarray']}")
     bits_per_bank = total_bits / dram['num_banks']
     dram['num_subarrays_per_bank'] = int(bits_per_bank / bits_per_subarray)
     assert dram['num_subarrays_per_bank'] > 0, (
@@ -70,10 +70,10 @@ def cacti_derived_cell_area_F2(dram):
     num_banks = dram.get('num_banks', 1)
     num_subarrays = dram.get('num_subarrays_per_bank', 1)
     rows = dram.get('rows_in_subarray', 0)
-    cols = dram.get('columns_in_subarray', 0)
-    if not (cell_mm2 > 0 and num_banks > 0 and num_subarrays > 0 and rows > 0 and cols > 0):
+    bitlines = dram.get('bitlines_per_subarray', 0)
+    if not (cell_mm2 > 0 and num_banks > 0 and num_subarrays > 0 and rows > 0 and bitlines > 0):
         return None, None
-    bits_per_subarray = rows * cols
+    bits_per_subarray = rows * bitlines
     subarray_cell_um2 = (cell_mm2 * 1e6) / (num_banks * num_subarrays)
     area_per_cell_um2 = subarray_cell_um2 / bits_per_subarray
     tech_nm = dram['tech_size_nm']

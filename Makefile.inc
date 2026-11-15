@@ -54,9 +54,9 @@ TR_RATIO_T2 ?=
 # What-if subarray shape override for analyze-pim-single (empty = DRAM config).
 # KEEP=subarrays (default) keeps subarrays per bank; KEEP=capacity keeps bank capacity.
 # Usage: make analyze-pim-single DRAM=dram_DRISA_4Gb ROWS=1024
-ROWS    ?=
-COLUMNS ?=
-KEEP    ?=
+ROWS     ?=
+BITLINES ?=
+KEEP     ?=
 
 # ---- Optional: calibration configs (configs/calibration/<name>.cfg) ----
 # Space-separated names, applied to every run; run-list entries can add more.

@@ -55,7 +55,7 @@ The default flow needs only Yosys. CACTI is an optional feature (`make cacti`): 
 | DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter + latch | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
 | DRAM-AP      | Digital | 4-register bit-serial logic unit | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
-| BankLevel    | Digital | Walkers per bank column, 64-bit SIMD INT ALU (bank-level, tier 2) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
+| BankLevel    | Digital | Walkers per bitline at the bank, 64-bit SIMD INT ALU (bank-level, tier 2) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | AiM          | Digital | BF16 MAC pipeline, global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
 
 ## How to Use
@@ -119,8 +119,10 @@ make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
 
 `DRAM=<name>` uses the generic config `configs/dram/<name>.cfg` if it exists, and otherwise the CACTI result `results/cacti/<name>.json`.
 
-- **Generic DRAM physical model** (`configs/dram/dram_*.cfg`, the default). The config gives the organization (banks, subarrays per bank, rows, columns, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
+- **Generic DRAM physical model** (`configs/dram/dram_*.cfg`, the default). The config gives the organization (banks, subarrays per bank, rows, bitlines, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
 - **CACTI** (optional; `configs/cacti/cacti_*.cfg`, run by `make cacti`). Areas and transistor sizes are extracted from the CACTI output.
+
+A bitline is one single-bit column of a subarray; "column" is reserved for the multi-bit DRAM column (the access granularity), so configs, options, and reports count bitlines.
 
 Generic DRAM configs (banks x subarrays per bank x rows x bitlines):
 
@@ -134,7 +136,7 @@ Generic DRAM configs (banks x subarrays per bank x rows x bitlines):
 
 Bank count never changes an overhead percentage, and at SALP `half` or `full` neither does the subarray count; at a fixed SALP and for bank-level designs, bank and die overhead scale with 1 / subarrays per bank.
 
-For what-if analysis on top of a DRAM config, `--rows N` and `--columns N` (`ROWS`, `COLUMNS` in make) override the subarray shape. `--keep subarrays` (default) keeps the subarrays per bank, so capacity changes; `--keep capacity` (`KEEP=capacity`) keeps the bank capacity and recomputes the subarray count, which must divide evenly. Subarray-level overhead does not depend on this choice; bank and die overhead at a fixed SALP do. The overrides are rejected for CACTI specs, whose areas belong to CACTI's own organization.
+For what-if analysis on top of a DRAM config, `--rows N` and `--bitlines N` (`ROWS`, `BITLINES` in make) override the subarray shape. `--keep subarrays` (default) keeps the subarrays per bank, so capacity changes; `--keep capacity` (`KEEP=capacity`) keeps the bank capacity and recomputes the subarray count, which must divide evenly. Subarray-level overhead does not depend on this choice; bank and die overhead at a fixed SALP do. The overrides are rejected for CACTI specs, whose areas belong to CACTI's own organization.
 
 ```bash
 make analyze-pim-single DRAM=dram_DRISA_4Gb PIM=pim_DRISA_1T1C_nor SALP=full TR_RATIO=20 ROWS=1024
@@ -150,7 +152,7 @@ Each test is a folder `tests/<name>/` with a `run.sh` (one `pim_area.py` call pe
 
 ### Transistor Area Ratio (tr_ratio)
 
-Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and column components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Bank-level (`higher_level`) components are one unit per bank, independent of SALP. An optional `category` (`register`, `shift`, `logic`, `in_sa_logic`, `row_activation`) labels each component's function; the report's "Added Transistors per Bitline" section sums subarray-level components by category, and shows each bank-level unit as one total averaged over the bank-column bitlines. RTL components show their Yosys sequential transistor count, for example `(dram_ap_4reg, seq 72T)`. See `configs/pim/pim_arch_baseline.cfg` for all component fields. Each tier's `tr_ratio` comes from the first available source:
+Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and bitline components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Bank-level (`higher_level`) components are one unit per bank, independent of SALP. An optional `category` (`register`, `shift`, `logic`, `in_sa_logic`, `row_activation`) labels each component's function; the report's "Added Transistors per Bitline" section sums subarray-level components by category, and shows each bank-level unit as one total averaged over the subarray bitlines. RTL components show their Yosys sequential transistor count, for example `(dram_ap_4reg, seq 72T)`. See `configs/pim/pim_arch_baseline.cfg` for the component types (`bitline_specific`, `row_specific`, `subarray_specific`, `higher_level`, `dual_contact_cell`) and their fields; an unknown key in a PIM or DRAM config is an error. Each tier's `tr_ratio` comes from the first available source:
 
 1. `TR_RATIO` (both tiers), `TR_RATIO_T1`, `TR_RATIO_T2` (CLI: `--tr_ratio`, `--tr_ratio_t1`, `--tr_ratio_t2`)
 2. `[tr_ratio]` with `tier1` and optional `tier2` in a calibration config
@@ -181,7 +183,7 @@ The route complexity term comes from the DC regression in `pimarea/calibration/`
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
 | `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area, the same for every run | `30` |
-| `ROWS`, `COLUMNS`, `KEEP` | What-if subarray shape for `analyze-pim-single` | DRAM config |
+| `ROWS`, `BITLINES`, `KEEP` | What-if subarray shape for `analyze-pim-single` | DRAM config |
 | `CALIB` | Optional calibration config names in `configs/calibration/` | none |
 | `MEM_CELL_FF` | CACTI 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 

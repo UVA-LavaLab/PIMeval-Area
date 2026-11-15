@@ -124,7 +124,7 @@ TR_RATIO_ARGS := $(if $(TR_RATIO),--tr_ratio $(TR_RATIO)) \
                  $(if $(TR_RATIO_T2),--tr_ratio_t2 $(TR_RATIO_T2))
 
 # Optional organization override for analyze-pim-single (see Makefile.inc)
-ORG_ARGS := $(if $(ROWS),--rows $(ROWS)) $(if $(COLUMNS),--columns $(COLUMNS)) \
+ORG_ARGS := $(if $(ROWS),--rows $(ROWS)) $(if $(BITLINES),--bitlines $(BITLINES)) \
             $(if $(KEEP),--keep $(KEEP))
 
 # Optional calibration configs (see Makefile.inc)

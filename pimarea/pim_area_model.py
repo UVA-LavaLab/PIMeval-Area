@@ -14,7 +14,7 @@ model (configs/dram/*.cfg) or a CACTI result (results/cacti/*.json).
 
 Each component's logic area is N_T x tr_ratio x A_1T1C, where tr_ratio is the
 area of one logic transistor in multiples of the 1T1C cell area. Components
-are tier 1 (near-SA logic; default for row/column components) or tier 2
+are tier 1 (near-SA logic; default for row/bitline components) or tier 2
 (standard-cell logic; default for subarray/bank components), set with
 'tier = 1|2' in the PIM config. Both tiers use the same tr_ratio unless set
 separately (--tr_ratio_t1, --tr_ratio_t2, or [tr_ratio] in a --calib file).
@@ -37,7 +37,10 @@ Optional features, imported only when used:
 Usage:
     pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
                 [--calib <calib.cfg> ...]
-                [--rows N] [--columns N] [--keep subarrays|capacity]   (generic DRAM only)
+                [--rows N] [--bitlines N] [--keep subarrays|capacity]  (generic DRAM only)
+
+Terminology: a bitline is one single-bit column of a subarray; 'column' is
+reserved for the multi-bit DRAM column (access granularity).
 
 Example:
     pim_area.py \
@@ -65,7 +68,7 @@ import sys
 # =============================================================================
 DEFAULT_TR_RATIO = 30.0                 # Logic transistor area / 1T1C cell area, both tiers
 # Component types whose logic defaults to tier 1 (near-SA); others default to tier 2
-TIER1_TYPES = ('row_specific', 'column_specific', 'dual_contact_cell')
+TIER1_TYPES = ('row_specific', 'bitline_specific', 'dual_contact_cell')
 # Optional component 'category' values (function of the added hardware)
 COMPONENT_CATEGORIES = ('register', 'shift', 'logic', 'in_sa_logic', 'row_activation')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
@@ -84,6 +87,25 @@ REMOVED_CALIB_SECTIONS = {
                     ' with a transistor-only tr_ratio',
     'flat_model': 'use configs/calibration/calib_tier2_6x.cfg ([tr_ratio_scale])',
 }
+# Generic DRAM config sections and their keys (capacity_Gb is an optional check)
+DRAM_CONFIG_SECTIONS = {
+    'organization': ('num_banks', 'subarrays_per_bank', 'rows_per_subarray',
+                     'bitlines_per_subarray', 'capacity_Gb'),
+    'physical': ('tech_nm', 'cell_area_F2', 'cell_to_subarray_ratio', 'core_to_die_ratio'),
+}
+# PIM config keys: [PIM], keys of every component, and keys per component type
+PIM_SECTION_KEYS = ('name',)
+PIM_COMPONENT_COMMON_KEYS = ('type', 'tier', 'category', 'rtl_module',
+                             'num_transistors_per_feature')
+PIM_COMPONENT_KEYS = {
+    'bitline_specific': ('num_bitlines_per_feature',),
+    'row_specific': ('num_rows_per_feature', 'num_features_per_subarray'),
+    'subarray_specific': ('num_bitlines_per_feature', 'num_rows_per_feature',
+                          'num_features_per_subarray'),
+    'higher_level': ('num_bitlines_per_feature', 'num_features_per_bank',
+                     'num_features_per_rank'),
+    'dual_contact_cell': ('dcc_doubles_mem_cell_area',),
+}
 # PIM config fields that moved to calibration configs
 REMOVED_PIM_FIELDS = {
     'peripheral_tech_nm': 'set [tech_node] in a calibration config (e.g. calib_tech_AiM.cfg)',
@@ -91,6 +113,15 @@ REMOVED_PIM_FIELDS = {
     'sram_based_reg_file': 'list the RTL module in [sram] of a calibration config'
                            ' (e.g. calib_sram_AiM.cfg)',
 }
+
+
+def check_config_keys(config, section, allowed, config_path):
+    """Reject keys outside 'allowed'; configparser would silently ignore them,
+    and a misspelled key would fall back to its default."""
+    unknown = set(config.options(section)) - {key.lower() for key in allowed}
+    if unknown:
+        raise ValueError(f"{config_path}: unknown key(s) in [{section}]:"
+                         f" {', '.join(sorted(unknown))}; expected {', '.join(allowed)}")
 
 
 # =============================================================================
@@ -108,7 +139,7 @@ class DramSpec:
         self.num_banks = 0
         self.num_subarrays_per_bank = 0
         self.rows_in_subarray = 0
-        self.columns_in_subarray = 0
+        self.bitlines_per_subarray = 0
         self.cell_area_F2 = 0.0
         self.cell_area_um2 = 0.0
         self.cacti_derived_cell_um2 = None
@@ -130,7 +161,7 @@ class DramSpec:
         lines.append(f"  Capacity:                  {self.total_size_Gb:>12.1f} Gb")
         lines.append(f"  Memory Cell Area:          {self.cell_area_F2:>12.1f} F^2 ({self.cell_area_um2:.6f} um^2)")
         lines.append(f"  Rows per Subarray:         {self.rows_in_subarray:>12}")
-        lines.append(f"  Columns per Subarray:      {self.columns_in_subarray:>12}")
+        lines.append(f"  Bitlines per Subarray:     {self.bitlines_per_subarray:>12}")
         lines.append(f"  Subarrays per Bank:        {self.num_subarrays_per_bank:>12}")
         lines.append(f"  Banks per Rank:            {self.num_banks:>12}")
         if self.cacti_derived_cell_um2 is not None and self.cacti_derived_cell_F2 is not None:
@@ -200,7 +231,7 @@ class PimComponentResult:
 
     DISPLAY_TYPE = {
         'row_specific': 'ROW',
-        'column_specific': 'COL',
+        'bitline_specific': 'BL',
         'subarray_specific': 'SA',
         'higher_level': 'BANK',
         'dual_contact_cell': 'DCC',
@@ -302,9 +333,9 @@ class PimAreaModel:
         self.salp_str = '1'
         self.mem_cell_ff = 4
 
-        # Optional organization override (--rows, --columns, --keep)
+        # Optional organization override (--rows, --bitlines, --keep)
         self.rows_override = None
-        self.columns_override = None
+        self.bitlines_override = None
         self.keep = 'subarrays'
         self.org_override_note = ''
 
@@ -329,7 +360,7 @@ class PimAreaModel:
             'num_banks': 0,
             'num_subarrays_per_bank': 0,
             'rows_in_subarray': 0,
-            'columns_in_subarray': 0,
+            'bitlines_per_subarray': 0,
             'cell_area_mm2': 0.0,
             'core_area_mm2': 0.0,
             'die_area_mm2': 0.0,
@@ -383,10 +414,10 @@ class PimAreaModel:
                                  '(e.g., configs/calibration/calib_tier2_6x.cfg)')
         parser.add_argument('--rows', type=int, default=None,
                             help='Override rows per subarray (generic DRAM configs only)')
-        parser.add_argument('--columns', type=int, default=None,
-                            help='Override columns (bitlines) per subarray (generic DRAM configs only)')
+        parser.add_argument('--bitlines', type=int, default=None,
+                            help='Override bitlines per subarray (generic DRAM configs only)')
         parser.add_argument('--keep', choices=('subarrays', 'capacity'), default='subarrays',
-                            help='With --rows/--columns, keep subarrays per bank (capacity changes) '
+                            help='With --rows/--bitlines, keep subarrays per bank (capacity changes) '
                                  'or bank capacity (subarray count changes) (default: subarrays)')
         parser.add_argument('--mem_cell_ff', type=int, default=4,
                             help='1T1C memory cell area in F^2 for CACTI specs; 4 = CACTI default, '
@@ -403,12 +434,12 @@ class PimAreaModel:
         self.mem_cell_ff = parsed.mem_cell_ff
         self.output_path = parsed.output
 
-        for key in ('rows', 'columns'):
+        for key in ('rows', 'bitlines'):
             value = getattr(parsed, key)
             if value is not None and value <= 0:
                 parser.error(f"--{key} must be positive, got {value}")
         self.rows_override = parsed.rows
-        self.columns_override = parsed.columns
+        self.bitlines_override = parsed.bitlines
         self.keep = parsed.keep
 
         for tier, value in ((1, parsed.tr_ratio_t1), (2, parsed.tr_ratio_t2)):
@@ -452,10 +483,7 @@ class PimAreaModel:
                     raise ValueError(f"[{section}] is set in both {section_owner[section]}"
                                      f" and {config_path}")
                 section_owner[section] = config_path
-                unknown = set(config.options(section)) - set(CALIB_SECTIONS[section])
-                if unknown:
-                    raise ValueError(f"{config_path}: unknown key(s) in [{section}]:"
-                                     f" {', '.join(sorted(unknown))}")
+                check_config_keys(config, section, CALIB_SECTIONS[section], config_path)
             self.load_calib_sections(config, config_path)
             self.calib_paths.append(config_path)
 
@@ -504,8 +532,8 @@ class PimAreaModel:
         if self.dram_spec_path.endswith('.cfg'):
             self.dram_source = 'generic'
             self.read_generic_dram_spec()
-        elif self.rows_override is not None or self.columns_override is not None:
-            raise ValueError("--rows/--columns apply to generic DRAM configs only; CACTI"
+        elif self.rows_override is not None or self.bitlines_override is not None:
+            raise ValueError("--rows/--bitlines apply to generic DRAM configs only; CACTI"
                              " areas belong to CACTI's own organization")
         else:
             from .cacti import cacti_dram_parser
@@ -516,13 +544,18 @@ class PimAreaModel:
         """Read a generic DRAM physical model config into self.dram.
 
         Areas follow from the organization and physical ratios:
-          subarray cell area = rows * columns * cell_area_F2 * F^2
+          subarray cell area = rows * bitlines * cell_area_F2 * F^2
           subarray area      = subarray cell area / cell_to_subarray_ratio
           core area          = num_banks * subarrays_per_bank * subarray area
           die area           = core area / core_to_die_ratio
         """
         config = configparser.ConfigParser(inline_comment_prefixes=('#', ';'))
         config.read(self.dram_spec_path)
+        for section in config.sections():
+            if section not in DRAM_CONFIG_SECTIONS:
+                raise ValueError(f"{self.dram_spec_path}: unknown section [{section}]; expected"
+                                 f" one of {', '.join(DRAM_CONFIG_SECTIONS)}")
+            check_config_keys(config, section, DRAM_CONFIG_SECTIONS[section], self.dram_spec_path)
 
         def get(section, key, conv=float, fallback=None):
             if config.has_option(section, key):
@@ -534,7 +567,7 @@ class PimAreaModel:
         num_banks = get('organization', 'num_banks', int)
         subarrays_per_bank = get('organization', 'subarrays_per_bank', int)
         rows = get('organization', 'rows_per_subarray', int)
-        cols = get('organization', 'columns_per_subarray', int)
+        bitlines = get('organization', 'bitlines_per_subarray', int)
         tech_nm = get('physical', 'tech_nm', int)
         cell_F2 = get('physical', 'cell_area_F2')
         cell_to_subarray = get('physical', 'cell_to_subarray_ratio')
@@ -544,7 +577,7 @@ class PimAreaModel:
             if not 0 < ratio <= 1:
                 raise ValueError(f"{self.dram_spec_path}: {key} must be in (0, 1], got {ratio}")
 
-        total_bits = num_banks * subarrays_per_bank * rows * cols
+        total_bits = num_banks * subarrays_per_bank * rows * bitlines
         total_size_Gb = total_bits / (1024 ** 3)
         capacity_Gb = get('organization', 'capacity_Gb', fallback=total_size_Gb)
         if abs(capacity_Gb - total_size_Gb) > 1e-9:
@@ -552,20 +585,20 @@ class PimAreaModel:
                 f"{self.dram_spec_path}: capacity_Gb = {capacity_Gb} does not match"
                 f" the organization ({total_size_Gb:g} Gb)")
 
-        if self.rows_override is not None or self.columns_override is not None:
+        if self.rows_override is not None or self.bitlines_override is not None:
             new_rows = self.rows_override or rows
-            new_cols = self.columns_override or cols
+            new_bitlines = self.bitlines_override or bitlines
             if self.keep == 'capacity':
-                bank_bits = subarrays_per_bank * rows * cols
-                if bank_bits % (new_rows * new_cols):
+                bank_bits = subarrays_per_bank * rows * bitlines
+                if bank_bits % (new_rows * new_bitlines):
                     raise ValueError(
                         f"--keep capacity: bank of {bank_bits} bits is not a whole number of"
-                        f" {new_rows} x {new_cols} subarrays")
-                subarrays_per_bank = bank_bits // (new_rows * new_cols)
-            rows, cols = new_rows, new_cols
-            total_bits = num_banks * subarrays_per_bank * rows * cols
+                        f" {new_rows} x {new_bitlines} subarrays")
+                subarrays_per_bank = bank_bits // (new_rows * new_bitlines)
+            rows, bitlines = new_rows, new_bitlines
+            total_bits = num_banks * subarrays_per_bank * rows * bitlines
             total_size_Gb = total_bits / (1024 ** 3)
-            self.org_override_note = (f"{rows} x {cols}, {subarrays_per_bank} subarrays/bank,"
+            self.org_override_note = (f"{rows} x {bitlines}, {subarrays_per_bank} subarrays/bank,"
                                       f" {total_size_Gb:g} Gb (keep {self.keep})")
 
         F_um = tech_nm / 1000.0
@@ -581,7 +614,7 @@ class PimAreaModel:
         self.dram['num_banks'] = num_banks
         self.dram['num_subarrays_per_bank'] = subarrays_per_bank
         self.dram['rows_in_subarray'] = rows
-        self.dram['columns_in_subarray'] = cols
+        self.dram['bitlines_per_subarray'] = bitlines
         self.dram['cell_area_mm2'] = cell_area_mm2
         self.dram['core_area_mm2'] = core_area_mm2
         self.dram['die_area_mm2'] = die_area_mm2
@@ -626,10 +659,17 @@ class PimAreaModel:
                     raise ValueError(f"{self.pim_spec_path}: [{section}] {key} is no longer"
                                      f" a PIM config field; {new_home}")
             if section == 'PIM':
+                check_config_keys(config, section, PIM_SECTION_KEYS, self.pim_spec_path)
                 self.pim_name = config.get(section, 'name', fallback='Unknown')
             elif section.startswith('component:'):
                 name = section.split(':', 1)[1]
-                comp_type = config.get(section, 'type', fallback='unknown')
+                comp_type = config.get(section, 'type', fallback='')
+                if comp_type not in PIM_COMPONENT_KEYS:
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] type must be one of"
+                                     f" {', '.join(PIM_COMPONENT_KEYS)}, got '{comp_type}'")
+                check_config_keys(config, section,
+                                  PIM_COMPONENT_COMMON_KEYS + PIM_COMPONENT_KEYS[comp_type],
+                                  self.pim_spec_path)
                 default_tier = 1 if comp_type in TIER1_TYPES else 2
                 tier = config.getint(section, 'tier', fallback=default_tier)
                 if tier not in (1, 2):
@@ -664,9 +704,9 @@ class PimAreaModel:
                 elif config.has_option(section, 'num_transistors_per_feature'):
                     component['num_transistors'] = config.getint(section, 'num_transistors_per_feature')
 
-                if comp_type == 'column_specific':
-                    component['num_columns_per_feature'] = config.getfloat(
-                        section, 'num_columns_per_feature', fallback=1.0)
+                if comp_type == 'bitline_specific':
+                    component['num_bitlines_per_feature'] = config.getfloat(
+                        section, 'num_bitlines_per_feature', fallback=1.0)
                 elif comp_type == 'row_specific':
                     component['num_rows_per_feature'] = config.getfloat(
                         section, 'num_rows_per_feature', fallback=1.0)
@@ -674,9 +714,9 @@ class PimAreaModel:
                         component['num_features_per_subarray'] = config.getint(
                             section, 'num_features_per_subarray')
                 elif comp_type == 'subarray_specific':
-                    if config.has_option(section, 'num_columns_per_feature'):
-                        component['num_columns_per_feature'] = config.getfloat(
-                            section, 'num_columns_per_feature')
+                    if config.has_option(section, 'num_bitlines_per_feature'):
+                        component['num_bitlines_per_feature'] = config.getfloat(
+                            section, 'num_bitlines_per_feature')
                     elif config.has_option(section, 'num_rows_per_feature'):
                         component['num_rows_per_feature'] = config.getfloat(
                             section, 'num_rows_per_feature')
@@ -684,9 +724,9 @@ class PimAreaModel:
                         component['num_features_per_subarray'] = config.getint(
                             section, 'num_features_per_subarray', fallback=1)
                 elif comp_type == 'higher_level':
-                    if config.has_option(section, 'num_columns_per_feature'):
-                        component['num_columns_per_feature'] = config.getfloat(
-                            section, 'num_columns_per_feature')
+                    if config.has_option(section, 'num_bitlines_per_feature'):
+                        component['num_bitlines_per_feature'] = config.getfloat(
+                            section, 'num_bitlines_per_feature')
                     component['num_features_per_bank'] = config.getint(
                         section, 'num_features_per_bank', fallback=0)
                     component['num_features_per_rank'] = config.getint(
@@ -696,6 +736,9 @@ class PimAreaModel:
                         section, 'dcc_doubles_mem_cell_area', fallback=False)
 
                 self.pim_components.append(component)
+            else:
+                raise ValueError(f"{self.pim_spec_path}: unknown section [{section}];"
+                                 f" expected [PIM] or [component:<name>]")
 
     # -----------------------------------------------------------------
     # Computation steps
@@ -731,7 +774,7 @@ class PimAreaModel:
         spec.num_banks = self.dram['num_banks']
         spec.num_subarrays_per_bank = self.dram['num_subarrays_per_bank']
         spec.rows_in_subarray = self.dram['rows_in_subarray']
-        spec.columns_in_subarray = self.dram['columns_in_subarray']
+        spec.bitlines_per_subarray = self.dram['bitlines_per_subarray']
 
         spec.cell_area_F2 = self.dram['dram_cell_area_F2']
         cell_area_um2_nominal = spec.cell_area_F2 * spec.F2_um2
@@ -739,7 +782,7 @@ class PimAreaModel:
                               if self.dram['dram_cell_area_um2'] > 0
                               else cell_area_um2_nominal)
 
-        bits_per_subarray = spec.rows_in_subarray * spec.columns_in_subarray
+        bits_per_subarray = spec.rows_in_subarray * spec.bitlines_per_subarray
         num_banks = spec.num_banks
         num_subarrays = spec.num_subarrays_per_bank
 
@@ -846,7 +889,7 @@ class PimAreaModel:
         tr = self.tr_model
 
         rows = spec.rows_in_subarray
-        cols = spec.columns_in_subarray
+        bitlines = spec.bitlines_per_subarray
         num_subarrays = spec.num_subarrays_per_bank
         num_banks = spec.num_banks
         subarray_area = spec.subarray_area_um2
@@ -869,8 +912,8 @@ class PimAreaModel:
 
             per_bank = per_rank = 0
             if comp_type == 'higher_level':
-                if 'num_columns_per_feature' in comp:
-                    per_bank = cols / comp['num_columns_per_feature']
+                if 'num_bitlines_per_feature' in comp:
+                    per_bank = bitlines / comp['num_bitlines_per_feature']
                 else:
                     per_bank = comp.get('num_features_per_bank', 0)
                     per_rank = comp.get('num_features_per_rank', 0)
@@ -890,9 +933,9 @@ class PimAreaModel:
                 continue
 
             # --- Number of features per subarray ---
-            if comp_type == 'column_specific':
-                cols_per_feature = comp.get('num_columns_per_feature', 1.0)
-                num_features = cols / cols_per_feature
+            if comp_type == 'bitline_specific':
+                bitlines_per_feature = comp.get('num_bitlines_per_feature', 1.0)
+                num_features = bitlines / bitlines_per_feature
             elif comp_type == 'row_specific':
                 if 'num_features_per_subarray' in comp:
                     num_features = comp['num_features_per_subarray']
@@ -900,8 +943,8 @@ class PimAreaModel:
                     rows_per_feature = comp.get('num_rows_per_feature', 1.0)
                     num_features = rows / rows_per_feature
             elif comp_type == 'subarray_specific':
-                if 'num_columns_per_feature' in comp:
-                    num_features = cols / comp['num_columns_per_feature']
+                if 'num_bitlines_per_feature' in comp:
+                    num_features = bitlines / comp['num_bitlines_per_feature']
                 elif 'num_rows_per_feature' in comp:
                     num_features = rows / comp['num_rows_per_feature']
                 else:
@@ -953,12 +996,12 @@ class PimAreaModel:
             # Source annotation
             model_tag = f" [{'; '.join(tags)}]" if tags else ''
             if result.rtl_module:
-                cpf = comp.get('num_columns_per_feature', 0)
+                bpf = comp.get('num_bitlines_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
                 seq_tr = comp.get('seq_transistors', 0)
                 seq_note = f", seq {seq_tr}T" if seq_tr else ''
-                if cpf > 1:
-                    result.tr_source_note = (f"({result.rtl_module} per {int(cpf)} columns"
+                if bpf > 1:
+                    result.tr_source_note = (f"({result.rtl_module} per {int(bpf)} bitlines"
                                              f"{seq_note}){model_tag}")
                 elif rpf > 1:
                     result.tr_source_note = (f"({result.rtl_module} per {int(rpf)} rows"
@@ -1031,9 +1074,9 @@ class PimAreaModel:
 
     def format_per_bitline(self):
         """Format added transistors per bitline: subarray-level by category,
-        bank-level units as one total averaged over the bank-column bitlines."""
+        bank-level units as one total averaged over the subarray bitlines."""
         spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
-        cols = spec.columns_in_subarray
+        bitlines = spec.bitlines_per_subarray
         by_category = {}
         bank_tr = 0.0
         for res in self.pim_results:
@@ -1045,15 +1088,15 @@ class PimAreaModel:
                 key = res.category or 'uncategorized'
                 by_category[key] = by_category.get(key, 0.0) + res.num_features * res.num_transistors
 
-        lines = [f"Added Transistors per Bitline ({cols} bitlines):"]
+        lines = [f"Added Transistors per Bitline ({bitlines} bitlines):"]
         order = list(COMPONENT_CATEGORIES) + ['uncategorized']
         for key in sorted(by_category, key=order.index):
-            lines.append(f"  {key:<24} {by_category[key] / cols:>10.2f}")
+            lines.append(f"  {key:<24} {by_category[key] / bitlines:>10.2f}")
         if by_category:
-            lines.append(f"  {'subarray-level total':<24} {sum(by_category.values()) / cols:>10.2f}")
+            lines.append(f"  {'subarray-level total':<24} {sum(by_category.values()) / bitlines:>10.2f}")
         if bank_tr:
-            lines.append(f"  {'bank-level unit':<24} {bank_tr / cols:>10.2f}"
-                         f"  (per bank, averaged over {cols} bitlines)")
+            lines.append(f"  {'bank-level unit':<24} {bank_tr / bitlines:>10.2f}"
+                         f"  (per bank, averaged over {bitlines} bitlines)")
         if len(lines) == 1:
             lines.append("  (none)")
         lines.append("")
