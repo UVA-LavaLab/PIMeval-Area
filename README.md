@@ -47,12 +47,13 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
 
 | Architecture | Type | Components | Reference |
 |--------------|------|------------|-----------|
+| SIMDRAM      | Analog | Row decoder + DCC rows (zero transistors; lower bound) | [ASPLOS'21](https://doi.org/10.1145/3445814.3446749) |
 | ReDRAM       | Analog | VTC-SA | [ICCAD'19](https://doi.org/10.1109/ICCAD45719.2019.8942101) |
 | FlexiDRAM    | Analog | VTC-SA | [ISLPED'22](https://doi.org/10.1145/3531437.3539721) |
 | DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter + latch | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
 | DRAM-AP      | Digital | 4-register bit-serial logic unit | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
-| BankLevel    | Digital | 64-bit SIMD INT ALU (bank-level) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
+| BankLevel    | Digital | Walkers per bank column, 64-bit SIMD INT ALU (bank-level, tier 2) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | AiM          | Digital | BF16 MAC pipeline, global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
 
 ## How to Use
@@ -118,7 +119,7 @@ make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_DRISA_1T1C_nor SALP=
 
 ### Transistor Area Ratio (tr_ratio)
 
-Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and column components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Each tier's `tr_ratio` comes from the first available source:
+Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and column components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Bank-level (`higher_level`) components are one unit per bank, independent of SALP. An optional `category` (`register`, `shift`, `logic`, `in_sa_logic`, `row_activation`) labels each component's function; the report's "Added Transistors per Bitline" section sums subarray-level components by category, and shows each bank-level unit as one total averaged over the bank-column bitlines. RTL components show their Yosys sequential transistor count, for example `(dram_ap_4reg, seq 72T)`. See `configs/pim/pim_arch_baseline.cfg` for all component fields. Each tier's `tr_ratio` comes from the first available source:
 
 1. `TR_RATIO` (both tiers), `TR_RATIO_T1`, `TR_RATIO_T2` (CLI: `--tr_ratio`, `--tr_ratio_t1`, `--tr_ratio_t2`)
 2. `[tr_ratio]` with `tier1` and optional `tier2` in a calibration config

@@ -66,6 +66,8 @@ import sys
 DEFAULT_TR_RATIO = 30.0                 # Logic transistor area / 1T1C cell area, both tiers
 # Component types whose logic defaults to tier 1 (near-SA); others default to tier 2
 TIER1_TYPES = ('row_specific', 'column_specific', 'dual_contact_cell')
+# Optional component 'category' values (function of the added hardware)
+COMPONENT_CATEGORIES = ('register', 'shift', 'logic', 'in_sa_logic', 'row_activation')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
 
@@ -204,10 +206,11 @@ class PimComponentResult:
         'dual_contact_cell': 'DCC',
     }
 
-    def __init__(self, name, comp_type, tier):
+    def __init__(self, name, comp_type, tier, category=''):
         self.name = name
         self.comp_type = comp_type
         self.tier = tier
+        self.category = category
         self.display_type = self.DISPLAY_TYPE.get(comp_type, comp_type)
         self.num_features = 0.0        # Per subarray (amortized for higher_level)
         self.display_count = 0         # Actual instance count for display
@@ -631,11 +634,16 @@ class PimAreaModel:
                 tier = config.getint(section, 'tier', fallback=default_tier)
                 if tier not in (1, 2):
                     raise ValueError(f"{self.pim_spec_path}: [{section}] tier must be 1 or 2, got {tier}")
+                category = config.get(section, 'category', fallback='')
+                if category and category not in COMPONENT_CATEGORIES:
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] category must be one of"
+                                     f" {', '.join(COMPONENT_CATEGORIES)}, got '{category}'")
 
                 component = {
                     'name': name,
                     'type': comp_type,
                     'tier': tier,
+                    'category': category,
                     'num_transistors': 0,
                 }
 
@@ -676,6 +684,9 @@ class PimAreaModel:
                         component['num_features_per_subarray'] = config.getint(
                             section, 'num_features_per_subarray', fallback=1)
                 elif comp_type == 'higher_level':
+                    if config.has_option(section, 'num_columns_per_feature'):
+                        component['num_columns_per_feature'] = config.getfloat(
+                            section, 'num_columns_per_feature')
                     component['num_features_per_bank'] = config.getint(
                         section, 'num_features_per_bank', fallback=0)
                     component['num_features_per_rank'] = config.getint(
@@ -852,9 +863,17 @@ class PimAreaModel:
             num_tr = comp['num_transistors']
 
             tier = comp['tier']
-            result = PimComponentResult(name, comp_type, tier)
+            result = PimComponentResult(name, comp_type, tier, comp['category'])
             result.num_transistors = num_tr
             result.rtl_module = comp.get('rtl_module', '')
+
+            per_bank = per_rank = 0
+            if comp_type == 'higher_level':
+                if 'num_columns_per_feature' in comp:
+                    per_bank = cols / comp['num_columns_per_feature']
+                else:
+                    per_bank = comp.get('num_features_per_bank', 0)
+                    per_rank = comp.get('num_features_per_rank', 0)
 
             # --- Dual-contact cell: special handling ---
             if comp_type == 'dual_contact_cell':
@@ -888,8 +907,6 @@ class PimAreaModel:
                 else:
                     num_features = comp.get('num_features_per_subarray', 1)
             elif comp_type == 'higher_level':
-                per_bank = comp.get('num_features_per_bank', 0)
-                per_rank = comp.get('num_features_per_rank', 0)
                 if per_bank > 0:
                     num_features = per_bank / num_subarrays
                 elif per_rank > 0:
@@ -904,8 +921,7 @@ class PimAreaModel:
 
             # Display count: actual instances (per-bank or per-rank for higher_level)
             if comp_type == 'higher_level':
-                result.display_count = (comp.get('num_features_per_bank', 0)
-                                        or comp.get('num_features_per_rank', 0))
+                result.display_count = per_bank or per_rank
             else:
                 result.display_count = num_features
 
@@ -939,12 +955,16 @@ class PimAreaModel:
             if result.rtl_module:
                 cpf = comp.get('num_columns_per_feature', 0)
                 rpf = comp.get('num_rows_per_feature', 0)
+                seq_tr = comp.get('seq_transistors', 0)
+                seq_note = f", seq {seq_tr}T" if seq_tr else ''
                 if cpf > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(cpf)} columns){model_tag}"
+                    result.tr_source_note = (f"({result.rtl_module} per {int(cpf)} columns"
+                                             f"{seq_note}){model_tag}")
                 elif rpf > 1:
-                    result.tr_source_note = f"({result.rtl_module} per {int(rpf)} rows){model_tag}"
+                    result.tr_source_note = (f"({result.rtl_module} per {int(rpf)} rows"
+                                             f"{seq_note}){model_tag}")
                 else:
-                    result.tr_source_note = f"({result.rtl_module}){model_tag}"
+                    result.tr_source_note = f"({result.rtl_module}{seq_note}){model_tag}"
             elif model_tag:
                 result.tr_source_note = model_tag.strip()
 
@@ -952,12 +972,7 @@ class PimAreaModel:
             self.total_pim_per_subarray_um2 += result.area_um2
 
             if comp_type == 'higher_level':
-                per_bank = comp.get('num_features_per_bank', 0)
-                per_rank = comp.get('num_features_per_rank', 0)
-                if per_bank > 0:
-                    self.total_bank_level_um2 += result.area_um2 * num_subarrays
-                elif per_rank > 0:
-                    self.total_bank_level_um2 += result.area_um2 * num_subarrays
+                self.total_bank_level_um2 += result.area_um2 * num_subarrays
             else:
                 self.total_subarray_level_um2 += result.area_um2
 
@@ -1014,6 +1029,36 @@ class PimAreaModel:
         lines.append("")
         return lines
 
+    def format_per_bitline(self):
+        """Format added transistors per bitline: subarray-level by category,
+        bank-level units as one total averaged over the bank-column bitlines."""
+        spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
+        cols = spec.columns_in_subarray
+        by_category = {}
+        bank_tr = 0.0
+        for res in self.pim_results:
+            if res.is_dcc:
+                continue
+            if res.comp_type == 'higher_level':
+                bank_tr += res.num_features * spec.num_subarrays_per_bank * res.num_transistors
+            else:
+                key = res.category or 'uncategorized'
+                by_category[key] = by_category.get(key, 0.0) + res.num_features * res.num_transistors
+
+        lines = [f"Added Transistors per Bitline ({cols} bitlines):"]
+        order = list(COMPONENT_CATEGORIES) + ['uncategorized']
+        for key in sorted(by_category, key=order.index):
+            lines.append(f"  {key:<24} {by_category[key] / cols:>10.2f}")
+        if by_category:
+            lines.append(f"  {'subarray-level total':<24} {sum(by_category.values()) / cols:>10.2f}")
+        if bank_tr:
+            lines.append(f"  {'bank-level unit':<24} {bank_tr / cols:>10.2f}"
+                         f"  (per bank, averaged over {cols} bitlines)")
+        if len(lines) == 1:
+            lines.append("  (none)")
+        lines.append("")
+        return lines
+
     # -----------------------------------------------------------------
     # Analysis pipeline
     # -----------------------------------------------------------------
@@ -1055,6 +1100,7 @@ class PimAreaModel:
         for comp in self.pim_results:
             lines.append(comp.format_line())
         lines.append("")
+        lines += self.format_per_bitline()
         lines += self.area_summary.format_lines()
 
         return '\n'.join(lines)
