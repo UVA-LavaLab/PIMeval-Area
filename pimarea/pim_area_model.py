@@ -24,11 +24,14 @@ add explicit terms on top of tr_ratio, one feature per section:
     [tr_ratio]           tr_ratio per tier
     [tr_ratio_scale]     per-tier multiplier on any tr_ratio source
     [tech_node]          per-tier logic node relative to the memory-cell node
-    [sram]               sequential transistors of listed RTL modules at tier 1
+    [sram]               equivalent transistors per SRAM bit (1RW, 2R1W)
     [route_complexity]   routing transistor-equivalents from Yosys fanout
 The component area is
-    count x A_1T1C x (R[tier] x (N_T - N_sram + route_tr) + R[1] x N_sram)
+    count x A_1T1C x R[tier] x (N_T + route_tr)
     R[tier] = tr_ratio[tier] x scale[tier] x (tier_tech / dram_tech)^2
+N_T comes from Yosys (rtl_module, synthesized as is: registers are flip-flops),
+an explicit count (num_transistors_per_feature), or an SRAM macro
+(sram_bits x equivalent transistors per bit for sram_ports).
 
 Optional features, imported only when used:
     cacti/cacti_dram_parser.py                 CACTI JSON DRAM specs (-dram_spec *.json)
@@ -73,13 +76,18 @@ TIER1_TYPES = ('row_specific', 'bitline_specific', 'dual_contact_cell')
 COMPONENT_CATEGORIES = ('register', 'shift', 'logic', 'in_sa_logic', 'row_activation')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
+# Equivalent transistors per SRAM bit, priced at the component's tier tr_ratio.
+# CACTI 1Mb SRAM at 22 nm: 165.5 F^2/bit (1RW) and 547.7 F^2/bit (2R1W), divided
+# by the CACTI logic transistor (47.25 F^2) = 3.5 and 11.6, rounded up
+# (make analyze-sram reports both).
+SRAM_EQ_TR_PER_BIT = {'1RW': 4.0, '2R1W': 12.0}
 
 # Calibration config (--calib) sections and their keys
 CALIB_SECTIONS = {
     'tr_ratio': ('tier1', 'tier2'),
     'tr_ratio_scale': ('tier1', 'tier2'),
     'tech_node': ('dram_tech_nm', 'near_sa_tech_nm', 'peripheral_tech_nm'),
-    'sram': ('rtl_modules',),
+    'sram': ('eq_tr_per_bit_1rw', 'eq_tr_per_bit_2r1w'),
     'route_complexity': ('route_weight',),
 }
 REMOVED_CALIB_SECTIONS = {
@@ -96,7 +104,9 @@ DRAM_CONFIG_SECTIONS = {
 # PIM config keys: [PIM], keys of every component, and keys per component type
 PIM_SECTION_KEYS = ('name',)
 PIM_COMPONENT_COMMON_KEYS = ('type', 'tier', 'category', 'rtl_module',
-                             'num_transistors_per_feature')
+                             'num_transistors_per_feature', 'sram_bits', 'sram_ports')
+# Transistor count sources; a component uses at most one
+PIM_TRANSISTOR_SOURCES = ('rtl_module', 'num_transistors_per_feature', 'sram_bits')
 PIM_COMPONENT_KEYS = {
     'bitline_specific': ('num_bitlines_per_feature',),
     'row_specific': ('num_rows_per_feature', 'num_features_per_subarray'),
@@ -110,8 +120,8 @@ PIM_COMPONENT_KEYS = {
 REMOVED_PIM_FIELDS = {
     'peripheral_tech_nm': 'set [tech_node] in a calibration config (e.g. calib_tech_AiM.cfg)',
     'memory_cell_F2': 'use --mem_cell_ff for CACTI specs, or cell_area_F2 in a DRAM config',
-    'sram_based_reg_file': 'list the RTL module in [sram] of a calibration config'
-                           ' (e.g. calib_sram_AiM.cfg)',
+    'sram_based_reg_file': 'describe the SRAM with sram_bits and sram_ports instead'
+                           ' of rtl_module',
 }
 
 
@@ -347,7 +357,8 @@ class PimAreaModel:
         self.calib_paths = []
         self.tr_ratio_scale = {1: 1.0, 2: 1.0}
         self.tech_node = None        # {'dram': nm, 1: nm, 2: nm} from [tech_node]
-        self.sram_rtl_modules = set()
+        self.sram_eq_tr = dict(SRAM_EQ_TR_PER_BIT)
+        self.sram_eq_tr_source = 'default'
         self.route_model = None      # RouteComplexityModel from [route_complexity]
 
         # DRAM parameters (from a generic DRAM config or raw from CACTI JSON)
@@ -517,8 +528,11 @@ class PimAreaModel:
                     'tech_node', key, config.getfloat('tech_node', key, fallback=dram_nm))
 
         if config.has_section('sram'):
-            modules = config.get('sram', 'rtl_modules', fallback='')
-            self.sram_rtl_modules = set(re.split(r'[,\s]+', modules.strip())) - {''}
+            for ports in self.sram_eq_tr:
+                key = f'eq_tr_per_bit_{ports.lower()}'
+                self.sram_eq_tr[ports] = positive(
+                    'sram', key, config.getfloat('sram', key, fallback=self.sram_eq_tr[ports]))
+            self.sram_eq_tr_source = os.path.basename(config_path)
 
         if config.has_section('route_complexity'):
             from .calibration.route_complexity_model import RouteComplexityModel
@@ -687,6 +701,14 @@ class PimAreaModel:
                     'num_transistors': 0,
                 }
 
+                sources = [key for key in PIM_TRANSISTOR_SOURCES if config.has_option(section, key)]
+                if len(sources) > 1:
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] sets {' and '.join(sources)};"
+                                     f" use only one of {', '.join(PIM_TRANSISTOR_SOURCES)}")
+                if config.has_option(section, 'sram_ports') != config.has_option(section, 'sram_bits'):
+                    raise ValueError(f"{self.pim_spec_path}: [{section}] sram_bits and sram_ports"
+                                     f" go together")
+
                 if config.has_option(section, 'rtl_module'):
                     rtl_module = config.get(section, 'rtl_module')
                     if rtl_module in self.yosys_transistor_counts:
@@ -696,13 +718,23 @@ class PimAreaModel:
                             component['fo2_capped'] = self.yosys_fo2_capped[rtl_module]
                         if rtl_module in self.yosys_seq_transistors:
                             component['seq_transistors'] = self.yosys_seq_transistors[rtl_module]
-                        if rtl_module in self.sram_rtl_modules:
-                            component['sram_transistors'] = component.get('seq_transistors', 0)
                     else:
                         print(f"Warning: RTL module '{rtl_module}' not found in Yosys results",
                               file=sys.stderr)
                 elif config.has_option(section, 'num_transistors_per_feature'):
                     component['num_transistors'] = config.getint(section, 'num_transistors_per_feature')
+                elif config.has_option(section, 'sram_bits'):
+                    bits = config.getint(section, 'sram_bits')
+                    ports = config.get(section, 'sram_ports').upper()
+                    if bits <= 0:
+                        raise ValueError(f"{self.pim_spec_path}: [{section}] sram_bits must be"
+                                         f" positive, got {bits}")
+                    if ports not in self.sram_eq_tr:
+                        raise ValueError(f"{self.pim_spec_path}: [{section}] sram_ports must be one"
+                                         f" of {', '.join(self.sram_eq_tr)}, got '{ports}'")
+                    num_tr = bits * self.sram_eq_tr[ports]
+                    component['num_transistors'] = int(num_tr) if num_tr.is_integer() else num_tr
+                    component['sram'] = (bits, ports)
 
                 if comp_type == 'bitline_specific':
                     component['num_bitlines_per_feature'] = config.getfloat(
@@ -969,7 +1001,7 @@ class PimAreaModel:
                 result.display_count = num_features
 
             # Transistor area: R[tier] per transistor, plus the optional
-            # route transistor-equivalents and SRAM sequential transistors
+            # route transistor-equivalents
             tags = []
             route_tr = 0.0
             if self.route_model is not None and self.route_model.applies_to(comp):
@@ -977,16 +1009,8 @@ class PimAreaModel:
                 fo2_per_tr = self.route_model.fo2_per_tr(comp)
                 eff_ratio = tr.effective_ratio(tier) * (1 + self.route_model.route_weight * fo2_per_tr)
                 tags.append(f"route: fo2_per_tr {fo2_per_tr:.2f}, eff. tr_ratio {eff_ratio:.1f}")
-            sram_tr = comp.get('sram_transistors', 0)
-            if sram_tr > 0:
-                tags.append(f"sram: {sram_tr}T at tier 1")
 
-            if route_tr or sram_tr:
-                result.area_um2 = num_features * (
-                    (num_tr - sram_tr + route_tr) * tr.tr_area_um2[tier]
-                    + sram_tr * tr.tr_area_um2[1])
-            else:
-                result.area_um2 = num_features * num_tr * tr.tr_area_um2[tier]
+            result.area_um2 = num_features * (num_tr + route_tr) * tr.tr_area_um2[tier]
             result.area_model = '+'.join(['tr_ratio'] + [t.split(':')[0] for t in tags])
 
             result.total_transistors = int(result.display_count * num_tr)
@@ -1008,6 +1032,10 @@ class PimAreaModel:
                                              f"{seq_note}){model_tag}")
                 else:
                     result.tr_source_note = f"({result.rtl_module}{seq_note}){model_tag}"
+            elif 'sram' in comp:
+                bits, ports = comp['sram']
+                result.tr_source_note = (f"(SRAM {bits} b x {self.sram_eq_tr[ports]:g} eq. T,"
+                                         f" {ports})")
             elif model_tag:
                 result.tr_source_note = model_tag.strip()
 
@@ -1065,10 +1093,11 @@ class PimAreaModel:
         if self.calib_paths:
             names = ', '.join(os.path.basename(p) for p in self.calib_paths)
             lines.append(f"  Calibration:               {names}")
-        if self.sram_rtl_modules:
-            lines.append(f"    SRAM RTL modules: {', '.join(sorted(self.sram_rtl_modules))}")
         if self.route_model is not None:
             lines.append(f"    {self.route_model.format_params()}")
+        if any('sram' in comp for comp in self.pim_components):
+            eq_tr = ', '.join(f"{ports} {value:g}" for ports, value in self.sram_eq_tr.items())
+            lines.append(f"  SRAM eq. T per bit:        {eq_tr} ({self.sram_eq_tr_source})")
         lines.append("")
         return lines
 

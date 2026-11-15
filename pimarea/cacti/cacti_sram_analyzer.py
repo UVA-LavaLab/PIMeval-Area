@@ -4,6 +4,9 @@ Analyze CACTI SRAM logs and compute area per bit in F^2.
 
 Parses CACTI output for "ram" type configs and reports total area,
 area per bit, and F^2 per bit for comparison across port configurations.
+"eq. T/bit" is the area per bit in CACTI logic transistors (inverter area / 2,
+as in cacti_result_analyzer.py); SRAM_EQ_TR_PER_BIT in pim_area_model.py
+rounds these values.
 
 Usage:
     cacti_sram_analyzer.py <cacti_log1> [<cacti_log2> ...]
@@ -16,6 +19,8 @@ import argparse
 import os
 import re
 import sys
+
+from cacti_result_analyzer import calculate_derived_params, parse_cacti_log
 
 
 def parse_sram_log(filepath):
@@ -54,6 +59,10 @@ def parse_sram_log(filepath):
         info['height_mm'] = float(m.group(1))
         info['width_mm'] = float(m.group(2))
 
+    derived = calculate_derived_params(parse_cacti_log(filepath))
+    if 'logic_tr_area_um2' in derived:
+        info['logic_tr_area_um2'] = derived['logic_tr_area_um2']
+
     return info
 
 
@@ -61,7 +70,7 @@ def format_report(entries):
     """Format SRAM area comparison report."""
     lines = []
     lines.append("SRAM Area Analysis")
-    lines.append("=" * 90)
+    lines.append("=" * 101)
     lines.append("")
 
     hdr = (f"  {'Config':<32s}"
@@ -69,9 +78,10 @@ def format_report(entries):
            f" {'Area (mm²)':>12s}"
            f" {'Area (um²)':>12s}"
            f" {'FF/bit':>10s}"
-           f" {'um²/bit':>10s}")
+           f" {'um²/bit':>10s}"
+           f" {'eq. T/bit':>10s}")
     lines.append(hdr)
-    lines.append("  " + "-" * 86)
+    lines.append("  " + "-" * 97)
 
     for e in entries:
         name = e.get('name', '?')
@@ -98,15 +108,18 @@ def format_report(entries):
         else:
             um2_per_bit = 0
             ff_per_bit = 0
+        tr_um2 = e.get('logic_tr_area_um2', 0)
+        eq_tr_per_bit = um2_per_bit / tr_um2 if tr_um2 > 0 else 0
 
         lines.append(f"  {name:<32s}"
                      f" {ports_str:>8s}"
                      f" {area_mm2:>12.6f}"
                      f" {area_um2:>12.2f}"
                      f" {ff_per_bit:>10.1f}"
-                     f" {um2_per_bit:>10.6f}")
+                     f" {um2_per_bit:>10.6f}"
+                     f" {eq_tr_per_bit:>10.2f}")
 
-    lines.append("  " + "-" * 86)
+    lines.append("  " + "-" * 97)
     lines.append("")
     return '\n'.join(lines)
 

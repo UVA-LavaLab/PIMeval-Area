@@ -8,7 +8,7 @@ This repository provides a lightweight yet effective DRAM Processing-in-Memory (
 - Enabling fair comparisons across different PIM architectures on a common DRAM baseline
 - Helping identify mismatches and inconsistencies in prior published results
 
-The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts and netlist complexity features via Yosys synthesis. Each logic transistor costs `tr_ratio` times the 1T1C cell area, with separate ratios for near-SA (tier 1) and standard-cell (tier 2) logic. Area overhead is then calculated using DRAM dimensions from a generic DRAM config or from CACTI. The model supports configurable subarray-level parallelism (SALP) and optional calibration configs (tier scaling, per-tier tech nodes, SRAM register files, and an experimental route complexity term calibrated against Synopsys DC synthesis).
+The methodology reduces PIM digital logic (specified in Verilog RTL) to transistor counts and netlist complexity features via Yosys synthesis. Each logic transistor costs `tr_ratio` times the 1T1C cell area, with separate ratios for near-SA (tier 1) and standard-cell (tier 2) logic. Area overhead is then calculated using DRAM dimensions from a generic DRAM config or from CACTI. SRAM macros are given by bit count and port type, at a fixed number of equivalent transistors per bit. The model supports configurable subarray-level parallelism (SALP) and optional calibration configs (tier scaling, per-tier tech nodes, SRAM equivalent transistors, and an experimental route complexity term calibrated against Synopsys DC synthesis).
 
 ## Analysis Flow
 
@@ -55,8 +55,8 @@ The default flow needs only Yosys. CACTI is an optional feature (`make cacti`): 
 | DRISA 1T1C   | Digital/Analog | NOR/Mixed/Adder LU + shifter + latch | [MICRO'17](https://doi.org/10.1145/3123939.3123977) |
 | DRAM-AP      | Digital | 4-register bit-serial logic unit | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
 | Fulcrum      | Digital | Walkers, INT/FP ALU | [HPCA'20](https://doi.org/10.1109/HPCA47549.2020.00052) |
-| BankLevel    | Digital | Walkers per bitline at the bank, 64-bit SIMD INT ALU (bank-level, tier 2) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
-| AiM          | Digital | BF16 MAC pipeline, global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
+| BankLevel    | Digital | Three 1RW SRAM operand buffers of one row each, 64-bit SIMD INT ALU (bank-level, tier 2) | [IISWC'24](https://doi.org/10.1109/IISWC63097.2024.00030) |
+| AiM          | Digital | BF16 MAC pipeline, 64 B 1RW SRAM global buffer | [ISSCC'22](https://doi.org/10.1109/ISSCC42614.2022.9731711) |
 
 ## How to Use
 
@@ -148,11 +148,24 @@ Each test is a folder `tests/<name>/` with a `run.sh` (one `pim_area.py` call pe
 
 | Test | Content |
 |------|---------|
-| `cacti_reference` | Optional CACTI flow: each paper's CACTI config, the CACTI DDR4 8Gb x16 baseline, and a SALP sweep, with `calib_tier2_6x` and the AiM calibrations |
+| `cacti_reference` | Optional CACTI flow: each paper's CACTI config, the CACTI DDR4 8Gb x16 baseline, and a SALP sweep, with `calib_tier2_6x` and the AiM tech-node calibration |
+| `sram_model` | SRAM component area, the `[sram]` calibration override, and SRAM config errors, on a toy config |
 
 ### Transistor Area Ratio (tr_ratio)
 
-Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and bitline components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Bank-level (`higher_level`) components are one unit per bank, independent of SALP. An optional `category` (`register`, `shift`, `logic`, `in_sa_logic`, `row_activation`) labels each component's function; the report's "Added Transistors per Bitline" section sums subarray-level components by category, and shows each bank-level unit as one total averaged over the subarray bitlines. RTL components show their Yosys sequential transistor count, for example `(dram_ap_4reg, seq 72T)`. See `configs/pim/pim_arch_baseline.cfg` for the component types (`bitline_specific`, `row_specific`, `subarray_specific`, `higher_level`, `dual_contact_cell`) and their fields; an unknown key in a PIM or DRAM config is an error. Each tier's `tr_ratio` comes from the first available source:
+Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and bitline components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Bank-level (`higher_level`) components are one unit per bank, independent of SALP. An optional `category` (`register`, `shift`, `logic`, `in_sa_logic`, `row_activation`) labels each component's function; the report's "Added Transistors per Bitline" section sums subarray-level components by category, and shows each bank-level unit as one total averaged over the subarray bitlines. RTL components show their Yosys sequential transistor count, for example `(dram_ap_4reg, seq 72T)`. See `configs/pim/pim_arch_baseline.cfg` for the component types (`bitline_specific`, `row_specific`, `subarray_specific`, `higher_level`, `dual_contact_cell`) and their fields; an unknown key in a PIM or DRAM config is an error.
+
+A component's transistor count `N_T` comes from one of three sources:
+
+| Source | `N_T` per feature |
+|--------|-------------------|
+| `rtl_module = <name>` | Yosys count, synthesized as is: registers are flip-flops (for example 18T per `$_DFFE_PP_` bit) |
+| `num_transistors_per_feature = N` | `N` |
+| `sram_bits = N`, `sram_ports = 1RW\|2R1W` | `N x` equivalent transistors per bit: 4 (1RW) or 12 (2R1W) |
+
+RTL is never treated as SRAM; an SRAM macro is declared with `sram_bits` and `sram_ports`. Its equivalent transistors are priced at the component's tier like any logic, so a tier-2 what-if scales tier-2 SRAM too. The values 4 and 12 round the CACTI 1Mb SRAM area per bit at 22 nm (165.5 and 547.7 F^2) divided by the CACTI logic transistor (47.25 F^2), which is 3.5 and 11.6; `make analyze-sram` reports both. For example, the AiM global buffer is `sram_bits = 512`, `sram_ports = 1RW` (2,048 equivalent transistors; its flip-flop RTL, `aim_global_buffer`, has 16,470).
+
+Each tier's `tr_ratio` comes from the first available source:
 
 1. `TR_RATIO` (both tiers), `TR_RATIO_T1`, `TR_RATIO_T2` (CLI: `--tr_ratio`, `--tr_ratio_t1`, `--tr_ratio_t2`)
 2. `[tr_ratio]` with `tier1` and optional `tier2` in a calibration config
@@ -164,14 +177,15 @@ Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the 
 `--calib FILE` (repeatable; `CALIB="<name> ..."` in make) loads optional configs from `configs/calibration/`. Each file switches on one feature, and a section may appear in only one loaded file. Every term is explicit in the component area:
 
 ```
-A = count x A_1T1C x ( R[tier] x (N_T - N_sram + route_tr) + R[1] x N_sram )
+A = count x A_1T1C x R[tier] x (N_T + route_tr)
 R[tier]  = tr_ratio[tier] x scale[tier] x (tier_tech / dram_tech)^2
 ```
+
+`[sram]` with `eq_tr_per_bit_1rw` and `eq_tr_per_bit_2r1w` overrides the equivalent transistors per SRAM bit (no shipped config; see `tests/sram_model/calib_sram_eq_tr6.cfg`).
 
 | Config | Section | Effect |
 |--------|---------|--------|
 | `calib_tier2_6x.cfg` | `[tr_ratio_scale] tier2 = 6.0` | Multiplies the tier-2 ratio from any source; with CACTI specs, 175x (used by `tests/cacti_reference`) |
-| `calib_sram_AiM.cfg` | `[sram] rtl_modules = aim_global_buffer` | Sequential transistors of listed modules use the tier-1 area (`N_sram`). CACTI DRAM specs only: it approximates SRAM only with the CACTI-derived tier-1 transistor |
 | `calib_tech_AiM.cfg` | `[tech_node] dram_tech_nm = 18`, `peripheral_tech_nm = 50` | Experimental: per-tier logic node relative to the memory-cell node; tier 1 uses `near_sa_tech_nm` |
 | `calib_route_0p5GHz.cfg`, `calib_route_1GHz.cfg` | `[route_complexity] route_weight = 1.057 / 0.956` | Experimental: adds `route_weight x Sum min(fanout,16)^2` transistor-equivalents (`route_tr`) for components with Yosys results |
 
@@ -190,7 +204,7 @@ The route complexity term comes from the DC regression in `pimarea/calibration/`
 Example with custom parameters:
 ```bash
 make analyze-pim PIM_SALP=full TR_RATIO=20
-make analyze-pim-single DRAM=cacti_DDR4_4Gb_AiM PIM=pim_AiM_original SALP=1 CALIB="calib_tier2_6x calib_tech_AiM calib_sram_AiM"
+make analyze-pim-single DRAM=cacti_DDR4_4Gb_AiM PIM=pim_AiM SALP=1 CALIB="calib_tier2_6x calib_tech_AiM"
 ```
 
 ## Source Code Organization

@@ -6,6 +6,9 @@
 # Source this from a test's run.sh. It provides:
 #   group <tag>             Tag the following runs (one report section per tag)
 #   run <name> <args...>    One pim_area.py run, written to outputs/<name>.log
+#   run_fails <name> <regex> <args...>
+#                           A pim_area.py run that must fail with a matching error
+#   expect <name> <regex>   Fail unless outputs/<name>.log has a matching line
 #   summarize               Area Summary of every run -> outputs/summary.txt
 #   report                  pim_report_generator.py table -> outputs/report.txt
 # and the paths REPO_ROOT, CONFIGS, CACTI_RESULTS. Every run gets
@@ -51,6 +54,33 @@ run() {
     cat "$log" >> "$RESULTS_LOG"
     echo "" >> "$RESULTS_LOG"
     RUN_NAMES+=("$name")
+}
+
+run_fails() {
+    local name=$1 pattern=$2
+    shift 2
+    local log=$OUT_DIR/$name.log
+    if [ -e "$log" ]; then
+        echo "Duplicate run name: $name" >&2
+        exit 1
+    fi
+    echo "  -> $name (expects an error)"
+    if python3 "$REPO_ROOT/pim_area.py" -yosys_results "$YOSYS_RESULTS" "$@" > "$log" 2>&1; then
+        echo "FAIL $name: the run succeeded" >&2
+        exit 1
+    fi
+    if ! grep -Eq -- "$pattern" "$log"; then
+        cat "$log" >&2
+        echo "FAIL $name: no error matching '$pattern'" >&2
+        exit 1
+    fi
+}
+
+expect() {
+    if ! grep -Eq -- "$2" "$OUT_DIR/$1.log"; then
+        echo "FAIL $1: no line matching '$2'" >&2
+        exit 1
+    fi
 }
 
 summarize() {
