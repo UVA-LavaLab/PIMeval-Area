@@ -110,6 +110,12 @@ The DRAM baseline comes from one of two sources. `DRAM=<name>` uses `configs/dra
 - **Generic DRAM physical model** (`configs/dram/dram_*.cfg`). The config gives the organization (banks, subarrays per bank, rows, columns, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
 - **CACTI** (`configs/cacti/cacti_*.cfg`, run by `make run-cacti`). Areas and transistor sizes are extracted from the CACTI output.
 
+For generic DRAM configs, `--rows N` and `--columns N` (`ROWS`, `COLUMNS` in make) override the subarray shape. `--keep subarrays` (default) keeps the subarrays per bank, so capacity changes; `--keep capacity` (`KEEP=capacity`) keeps the bank capacity and recomputes the subarray count, which must divide evenly. Subarray-level overhead does not depend on this choice; bank and die overhead, and SALP `half`/`full`, do. The overrides are rejected for CACTI specs, whose areas belong to CACTI's own organization.
+
+```bash
+make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_DRISA_1T1C_nor SALP=1 TR_RATIO=20 ROWS=256 COLUMNS=2048
+```
+
 ### Transistor Area Ratio (tr_ratio)
 
 Each PIM component's logic area is `N_T x tr_ratio x A_1T1C`: `tr_ratio` is the area of one logic transistor in multiples of the 1T1C cell area. Components are tier 1 (near-SA logic; default for row and column components) or tier 2 (standard-cell logic; default for subarray and bank components); `tier = 1|2` in a PIM component section overrides the default. Each tier's `tr_ratio` comes from the first available source:

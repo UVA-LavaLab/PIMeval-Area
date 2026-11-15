@@ -52,6 +52,12 @@ PIM_SALP ?= half
 TR_RATIO    ?=
 TR_RATIO_T1 ?=
 TR_RATIO_T2 ?=
+# Subarray organization override for generic DRAM configs (empty = config).
+# KEEP=subarrays (default) keeps subarrays per bank; KEEP=capacity keeps bank capacity.
+# Usage: make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 ROWS=256 COLUMNS=2048
+ROWS    ?=
+COLUMNS ?=
+KEEP    ?=
 
 # ---- Optional: calibration configs (configs/calibration/<name>.cfg) ----
 # Space-separated names, applied to every run; run-list entries can add more.

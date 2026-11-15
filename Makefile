@@ -53,6 +53,7 @@ help:
 	@echo "PIM analysis parameters:"
 	@echo "  PIM_SALP=<half|full|N>    - Subarray-level parallelism (default: $(PIM_SALP))"
 	@echo "  TR_RATIO, TR_RATIO_T1/T2  - Logic transistor area / 1T1C cell area (default: CACTI-derived or 30)"
+	@echo "  ROWS, COLUMNS, KEEP       - Subarray shape override for generic DRAM configs; KEEP=subarrays|capacity"
 	@echo "  Optional:"
 	@echo "  CALIB=\"<name> ...\"        - Calibration configs in configs/calibration/ (default: $(CALIB))"
 	@echo "  MEM_CELL_FF=<4|6>         - CACTI 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: $(MEM_CELL_FF))"

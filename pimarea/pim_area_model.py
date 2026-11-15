@@ -37,6 +37,7 @@ Optional features, imported only when used:
 Usage:
     pim_area.py -dram_spec <dram.cfg|cacti.json> -pim_spec <pim.cfg> [-salp N|half|full]
                 [--calib <calib.cfg> ...]
+                [--rows N] [--columns N] [--keep subarrays|capacity]   (generic DRAM only)
 
 Example:
     pim_area.py \
@@ -298,6 +299,12 @@ class PimAreaModel:
         self.salp_str = '1'
         self.mem_cell_ff = 4
 
+        # Optional organization override (--rows, --columns, --keep)
+        self.rows_override = None
+        self.columns_override = None
+        self.keep = 'subarrays'
+        self.org_override_note = ''
+
         # tr_ratio per tier from the CLI and calib configs (None = not set)
         self.tr_ratio_cli = {1: None, 2: None}
         self.tr_ratio_config = {1: None, 2: None}
@@ -371,6 +378,13 @@ class PimAreaModel:
         parser.add_argument('--calib', type=str, action='append', default=[],
                             help='Optional calibration config, repeatable '
                                  '(e.g., configs/calibration/calib_tier2_6x.cfg)')
+        parser.add_argument('--rows', type=int, default=None,
+                            help='Override rows per subarray (generic DRAM configs only)')
+        parser.add_argument('--columns', type=int, default=None,
+                            help='Override columns (bitlines) per subarray (generic DRAM configs only)')
+        parser.add_argument('--keep', choices=('subarrays', 'capacity'), default='subarrays',
+                            help='With --rows/--columns, keep subarrays per bank (capacity changes) '
+                                 'or bank capacity (subarray count changes) (default: subarrays)')
         parser.add_argument('--mem_cell_ff', type=int, default=4,
                             help='1T1C memory cell area in F^2 for CACTI specs; 4 = CACTI default, '
                                  '6 = commodity DRAM (default: 4). Ignored for generic DRAM configs.')
@@ -385,6 +399,14 @@ class PimAreaModel:
         self.salp_str = parsed.salp.lower()
         self.mem_cell_ff = parsed.mem_cell_ff
         self.output_path = parsed.output
+
+        for key in ('rows', 'columns'):
+            value = getattr(parsed, key)
+            if value is not None and value <= 0:
+                parser.error(f"--{key} must be positive, got {value}")
+        self.rows_override = parsed.rows
+        self.columns_override = parsed.columns
+        self.keep = parsed.keep
 
         for tier, value in ((1, parsed.tr_ratio_t1), (2, parsed.tr_ratio_t2)):
             if value is None:
@@ -479,6 +501,9 @@ class PimAreaModel:
         if self.dram_spec_path.endswith('.cfg'):
             self.dram_source = 'generic'
             self.read_generic_dram_spec()
+        elif self.rows_override is not None or self.columns_override is not None:
+            raise ValueError("--rows/--columns apply to generic DRAM configs only; CACTI"
+                             " areas belong to CACTI's own organization")
         else:
             from .cacti import cacti_dram_parser
             self.dram_source = 'cacti'
@@ -523,6 +548,22 @@ class PimAreaModel:
             raise ValueError(
                 f"{self.dram_spec_path}: capacity_Gb = {capacity_Gb} does not match"
                 f" the organization ({total_size_Gb:g} Gb)")
+
+        if self.rows_override is not None or self.columns_override is not None:
+            new_rows = self.rows_override or rows
+            new_cols = self.columns_override or cols
+            if self.keep == 'capacity':
+                bank_bits = subarrays_per_bank * rows * cols
+                if bank_bits % (new_rows * new_cols):
+                    raise ValueError(
+                        f"--keep capacity: bank of {bank_bits} bits is not a whole number of"
+                        f" {new_rows} x {new_cols} subarrays")
+                subarrays_per_bank = bank_bits // (new_rows * new_cols)
+            rows, cols = new_rows, new_cols
+            total_bits = num_banks * subarrays_per_bank * rows * cols
+            total_size_Gb = total_bits / (1024 ** 3)
+            self.org_override_note = (f"{rows} x {cols}, {subarrays_per_bank} subarrays/bank,"
+                                      f" {total_size_Gb:g} Gb (keep {self.keep})")
 
         F_um = tech_nm / 1000.0
         cell_um2 = cell_F2 * F_um * F_um
@@ -952,6 +993,8 @@ class PimAreaModel:
         lines = []
         lines.append("Input Parameters:")
         lines.append(f"  DRAM Spec:                 {os.path.basename(self.dram_spec_path)}")
+        if self.org_override_note:
+            lines.append(f"  Organization Override:     {self.org_override_note}")
         lines.append(f"  PIM Spec:                  {os.path.basename(self.pim_spec_path)}")
         if self.salp_str in ('half', 'full'):
             lines.append(f"  SALP:                      {self.salp} ({self.salp_str})")
