@@ -51,3 +51,4 @@ for k in 1 2 4 8 16 32; do run salp_AiM_k$k         -dram_spec $U -pim_spec $P/p
 
 summarize
 report
+collect

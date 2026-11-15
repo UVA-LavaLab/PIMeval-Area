@@ -29,7 +29,7 @@ JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
 .PHONY: all help submodules tools build-cacti build-yosys clean clean-tools
 
-all: run-yosys analyze-yosys analyze-pim
+all: run-yosys analyze-yosys test
 
 help:
 	@echo "PIMarea Makefile"
@@ -41,13 +41,14 @@ help:
 	@echo "  make build-yosys          - Build Yosys only (includes yosys-abc)"
 	@echo ""
 	@echo "Run (Python 3 environment required; missing tools are built first):"
-	@echo "  make                      - Run Yosys, its analysis, and the PIM area analyses (no CACTI)"
+	@echo "  make                      - Run Yosys, its analysis, and 'make test' (no CACTI)"
 	@echo "  make run-yosys            - Synthesize all RTL modules in rtl/"
 	@echo "  make run-yosys-<fam>/<m>  - Synthesize one module, e.g. run-yosys-aim/aim_bf16_mul"
 	@echo "  make analyze-yosys        - Transistor counts and netlist features from Yosys"
-	@echo "  make analyze-pim          - Run all predefined PIM area analyses (Makefile.inc)"
+	@echo "  make test                 - Run the tests and studies in tests/ except cacti_reference;"
+	@echo "                              data in tests/<name>/outputs/ (runs.csv, components.csv)"
+	@echo "  make test-<name>          - Run one, e.g. test-paper_setups, test-whatif_salp"
 	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<dram cfg or cacti_*> SALP=<n>"
-	@echo "  make test                 - Run every test in tests/ (test-<name> runs one)"
 	@echo ""
 	@echo "Optional CACTI flow:"
 	@echo "  make cacti                - Run CACTI, analyze its DRAM and SRAM results, run test-cacti_reference"
@@ -55,10 +56,10 @@ help:
 	@echo "  make analyze-cacti        - Convert CACTI logs to JSON"
 	@echo "  make analyze-sram         - Compare SRAM area across port configurations"
 	@echo ""
-	@echo "PIM analysis parameters:"
-	@echo "  PIM_SALP=<half|full|N>    - Subarray-level parallelism (default: $(PIM_SALP))"
+	@echo "analyze-pim-single parameters:"
+	@echo "  SALP=<half|full|N>        - Subarray-level parallelism (default: $(SALP))"
 	@echo "  TR_RATIO, TR_RATIO_T1/T2  - Logic transistor area / 1T1C cell area (default: 30)"
-	@echo "  ROWS, BITLINES, KEEP      - What-if subarray shape for analyze-pim-single; KEEP=subarrays|capacity"
+	@echo "  ROWS, BITLINES, KEEP      - What-if subarray shape; KEEP=subarrays|capacity"
 	@echo "  Optional:"
 	@echo "  CALIB=\"<name> ...\"        - Calibration configs in configs/calibration/ (default: none)"
 	@echo "  MEM_CELL_FF=<4|6>         - CACTI 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: $(MEM_CELL_FF))"

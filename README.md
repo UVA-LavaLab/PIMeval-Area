@@ -39,8 +39,11 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
               +---------------------------+
                          |
                          v
-              results/analysis/pim_area_results.log
-              results/analysis/pim_area_report.log
+              report (text) + --json (all inputs and results)
+                         |
+                         v
+              tests/<name>/run.sh (batch runs and studies)
+              tests/<name>/outputs/runs.csv, components.csv
 ```
 
 The default flow needs only Yosys. CACTI is an optional feature (`make cacti`): it runs CACTI, converts its results to JSON (`results/cacti/*.json`), and runs the CACTI reference test.
@@ -77,7 +80,7 @@ CACTI and Yosys are git submodules under `third_party/`. From the repository roo
 ```bash
 make submodules   # Initialize and sync third_party/cacti and third_party/yosys
 make tools        # Build CACTI and Yosys into build/ (incremental; JOBS=<n> to override)
-make              # Run Yosys, its analysis, and the PIM area analyses (no CACTI)
+make              # Run Yosys, its analysis, and all tests and studies (no CACTI)
 make help         # Show all targets and parameters
 ```
 
@@ -90,8 +93,8 @@ make build-yosys            # Build Yosys only
 make run-yosys              # Synthesize all RTL modules in rtl/
 make run-yosys-aim/aim_bf16_mul   # Synthesize one RTL module
 make analyze-yosys          # Transistor counts and netlist features from Yosys
-make analyze-pim            # Run all predefined PIM area analyses (Makefile.inc)
-make test                   # Run every test in tests/ (make test-<name> runs one)
+make test                   # Run the tests and studies in tests/, except cacti_reference
+make test-paper_setups      # Run one test or study (make test-<name>)
 make clean                  # Remove generated results (results/, tests/*/outputs/)
 make clean-tools            # Remove tool builds (build/)
 ```
@@ -114,6 +117,8 @@ make analyze-pim-single DRAM=dram_DDR4_4Gb_x8 PIM=pim_Fulcrum_int SALP=16 TR_RAT
 make analyze-pim-single DRAM=dram_DDR4_4Gb_x8 PIM=pim_Fulcrum_int SALP=16 TR_RATIO_T1=30 TR_RATIO_T2=60
 make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16   # CACTI spec (runs CACTI)
 ```
+
+The report goes to `results/analysis/pim_area_single.log` and all inputs and results, as JSON, to `results/analysis/pim_area_single.json` (`pim_area.py --json FILE`).
 
 ### DRAM Specification
 
@@ -144,12 +149,35 @@ make analyze-pim-single DRAM=dram_DRISA_4Gb PIM=pim_DRISA_1T1C_nor SALP=full TR_
 
 ### Tests
 
-Each test is a folder `tests/<name>/` with a `run.sh` (one `pim_area.py` call per line, using the helpers in `tests/common.sh`) and an `outputs/` folder (git-ignored) with one log per run, `summary.txt` (Area Summary of every run), and, where a test calls `report`, `report.txt`.
+Each test is a folder `tests/<name>/` with a `run.sh` (`pim_area.py` runs, using the helpers in `tests/common.sh`) and an `outputs/` folder (git-ignored). The batch runs and what-if studies are tests too; `make test` runs all of them except `cacti_reference` (`make cacti`). Per test, `outputs/` has:
 
-| Test | Content |
-|------|---------|
-| `cacti_reference` | Optional CACTI flow: each paper's CACTI config, the CACTI DDR4 8Gb x16 baseline, and a SALP sweep, with `calib_tier2_6x` and the AiM tech-node calibration |
-| `sram_model` | SRAM component area, the `[sram]` calibration override, and SRAM config errors, on a toy config |
+- `<run>.log`: the report of one run; `<run>.json`: all its inputs and results
+- `results.log`, `summary.txt`, `report.txt`: all reports, every Area Summary, and one table per group
+- `runs.csv`: one row per run (from `pimarea/pim_results_collector.py`)
+- `components.csv`: one row per run and PIM component
+
+| Test | Content | Runs |
+|------|---------|------|
+| `paper_setups` | Each design on its own paper's DRAM config and SALP (FlexiDRAM has none), tr_ratio 20, 30, 40 | 30 |
+| `unified_bank` | All designs on `dram_DDR4_4Gb_x8` at SALP 1, tr_ratio 20, 30, 40 | 36 |
+| `whatif_drisa_rows` | DRISA NOR, Mixed, Adder on `dram_DRISA_4Gb` with 128 to 4096 rows, tr_ratio 20, 30, 40 | 81 |
+| `whatif_salp` | Subarray-level designs at SALP 1 to 32 on `dram_DDR4_4Gb_x8`, tr_ratio 30; BankLevel and AiM at SALP 1 | 56 |
+| `whatif_tier2` | All designs with tier-1 ratio 30 and tier-2 ratio 30 to 120; SALP 1 and 16 | 100 |
+| `whatif_aim_tech` | AiM with tier-2 logic at 18 to 50 nm over 18 nm cells (`[tech_node]`), tr_ratio 20, 30, 40 | 15 |
+| `sram_model` | SRAM component area, the `[sram]` calibration override, and SRAM config errors, on a toy config | 2 |
+| `cacti_reference` | Optional CACTI flow: each paper's CACTI config, the CACTI DDR4 8Gb x16 baseline, and a SALP sweep, with `calib_tier2_6x` and the AiM tech-node calibration | 39 |
+
+When both tiers share one tr_ratio, every overhead is proportional to it, so the studies at a single tr_ratio scale linearly to other values.
+
+`runs.csv` columns:
+
+- Inputs: `run`, `group`, `pim_name`, `pim_spec`, `dram_spec`, `dram_source`, `calib`, `org_override`, `salp`, `salp_str`
+- DRAM: `tech_nm`, `capacity_Gb`, `num_banks`, `subarrays_per_bank`, `rows_per_subarray`, `bitlines_per_subarray`, `cell_area_F2`, `cell_area_um2`
+- Transistor model per tier: `tr_ratio_t*`, `tr_source_t*`, `scale_t*`, `tech_factor_t*`, `effective_ratio_t*` (`R[tier]`), `sram_eq_tr_1rw`, `sram_eq_tr_2r1w`
+- Added transistors: `tr_per_bl_<category>` and `tr_per_bl_subarray_level` (subarray-level components per bitline), `tr_per_bl_bank_level` (bank-level units averaged over one subarray's bitlines), `tr_per_bank_tier1`, `tr_per_bank_tier2`, `tr_per_bank_total` (at the run's SALP), `tier2_share`
+- Area: `<level>_baseline_um2`, `<level>_pim_um2`, `<level>_pct` for `subarray`, `bank`, `die`
+
+`components.csv` columns: `run`, `group`, `pim_name`, `dram_spec`, `salp`, `effective_ratio_t1`, `effective_ratio_t2`, then per component `name`, `type`, `level` (`subarray` or `bank`), `tier`, `category`, `source` (`rtl`, `count`, `sram`, `dcc`), `rtl_module`, `seq_transistors`, `sram_bits`, `sram_ports`, `transistors_per_instance`, `instances` (as in the report), `instances_per_subarray` (bank-level units divided by subarrays per bank), `transistors_per_subarray`, `transistors_per_bitline`, `transistors_per_bank`, `area_um2_per_subarray`, `pct_of_subarray`, `note`.
 
 ### Transistor Area Ratio (tr_ratio)
 
@@ -195,15 +223,16 @@ The route complexity term comes from the DC regression in `pimarea/calibration/`
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
-| `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area, the same for every run | `30` |
+| `PIM`, `DRAM` | PIM and DRAM config names for `analyze-pim-single` | `pim_DRISA_1T1C_nor`, `dram_DDR4_4Gb_x8` |
+| `SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `1` |
+| `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area | `30` |
 | `ROWS`, `BITLINES`, `KEEP` | What-if subarray shape for `analyze-pim-single` | DRAM config |
 | `CALIB` | Optional calibration config names in `configs/calibration/` | none |
 | `MEM_CELL_FF` | CACTI 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
-Example with custom parameters:
+These parameters apply to `analyze-pim-single`; the tests set their own. Example with custom parameters:
 ```bash
-make analyze-pim PIM_SALP=full TR_RATIO=20
+make analyze-pim-single DRAM=dram_DRISA_4Gb PIM=pim_DRISA_1T1C_mixed SALP=full TR_RATIO=20
 make analyze-pim-single DRAM=cacti_DDR4_4Gb_AiM PIM=pim_AiM SALP=1 CALIB="calib_tier2_6x calib_tech_AiM"
 ```
 
@@ -212,8 +241,8 @@ make analyze-pim-single DRAM=cacti_DDR4_4Gb_AiM PIM=pim_AiM SALP=1 CALIB="calib_
 ```
 Makefile                # Top-level: tool builds, targets, includes flow.mk
 flow.mk                 # Analysis flow rules (synthesis, area analysis, tests, optional CACTI)
-Makefile.inc            # Configuration lists (RTL modules, PIM analyses)
-tests/                  # Self-contained tests: common.sh, <name>/run.sh, <name>/outputs/
+Makefile.inc            # RTL module list and analyze-pim-single parameters
+tests/                  # Tests and studies: common.sh, <name>/run.sh, <name>/outputs/
 third_party/
   cacti/                # CACTI submodule (DRAM area and timing)
   yosys/                # Yosys submodule (synthesis, includes ABC)
@@ -235,6 +264,7 @@ pimarea/                # Python source
   pim_area_model.py         # PIM area model (core)
   yosys_blif_analyzer.py    # Extract transistor counts and netlist features
   pim_report_generator.py   # Generate summary report table
+  pim_results_collector.py  # Merge per-run JSON results into runs.csv, components.csv
   cacti/                    # Optional: CACTI-based DRAM parameter extraction
     cacti_result_analyzer.py  # Parse CACTI output to JSON
     cacti_sram_analyzer.py    # Compare SRAM area across port configs

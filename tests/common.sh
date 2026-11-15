@@ -5,12 +5,15 @@
 #
 # Source this from a test's run.sh. It provides:
 #   group <tag>             Tag the following runs (one report section per tag)
-#   run <name> <args...>    One pim_area.py run, written to outputs/<name>.log
+#   run <name> <args...>    One pim_area.py run: outputs/<name>.log (report)
+#                           and outputs/<name>.json (all inputs and results)
 #   run_fails <name> <regex> <args...>
 #                           A pim_area.py run that must fail with a matching error
 #   expect <name> <regex>   Fail unless outputs/<name>.log has a matching line
 #   summarize               Area Summary of every run -> outputs/summary.txt
 #   report                  pim_report_generator.py table -> outputs/report.txt
+#   collect                 All runs -> outputs/runs.csv (one row per run) and
+#                           outputs/components.csv (one row per run and component)
 # and the paths REPO_ROOT, CONFIGS, CACTI_RESULTS. Every run gets
 # -yosys_results $YOSYS_RESULTS (default: results/analysis/yosys_analysis.log).
 # outputs/ is recreated on each run.
@@ -32,9 +35,12 @@ fi
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 : > "$RESULTS_LOG"
+: > "$OUT_DIR/runs.tsv"
 RUN_NAMES=()
+CURRENT_GROUP=""
 
 group() {
+    CURRENT_GROUP=$1
     echo "# GROUP: $1" >> "$RESULTS_LOG"
 }
 
@@ -47,12 +53,14 @@ run() {
         exit 1
     fi
     echo "  -> $name"
-    if ! python3 "$REPO_ROOT/pim_area.py" -yosys_results "$YOSYS_RESULTS" "$@" > "$log" 2>&1; then
+    if ! python3 "$REPO_ROOT/pim_area.py" -yosys_results "$YOSYS_RESULTS" \
+            --json "$OUT_DIR/$name.json" "$@" > "$log" 2>&1; then
         cat "$log" >&2
         exit 1
     fi
     cat "$log" >> "$RESULTS_LOG"
     echo "" >> "$RESULTS_LOG"
+    printf '%s\t%s\n' "$name" "$CURRENT_GROUP" >> "$OUT_DIR/runs.tsv"
     RUN_NAMES+=("$name")
 }
 
@@ -99,4 +107,9 @@ summarize() {
 report() {
     python3 "$REPO_ROOT/pimarea/pim_report_generator.py" "$RESULTS_LOG" -o "$OUT_DIR/report.txt" > /dev/null
     echo "  Report:  $OUT_DIR/report.txt"
+}
+
+collect() {
+    python3 "$REPO_ROOT/pimarea/pim_results_collector.py" "$OUT_DIR" > /dev/null
+    echo "  Data:    $OUT_DIR/runs.csv, components.csv"
 }

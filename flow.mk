@@ -27,7 +27,7 @@ CACTI_CONFIGS := $(wildcard $(CACTI_CFG_DIR)/*.cfg)
 CACTI_LOGS    := $(patsubst $(CACTI_CFG_DIR)/%.cfg,$(CACTI_OUT_DIR)/%.log,$(CACTI_CONFIGS))
 
 # =============================================================================
-# Include configuration lists (RTL modules, PIM analyses)
+# Include configuration (RTL modules, analysis parameters)
 # =============================================================================
 include $(REPO_ROOT)/Makefile.inc
 
@@ -35,7 +35,7 @@ YOSYS_LOGS  := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.log)
 YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 
 .PHONY: run-cacti run-yosys analyze analyze-cacti analyze-yosys analyze-sram \
-        analyze-pim analyze-pim-single cacti test
+        analyze-pim-single cacti test
 
 # =============================================================================
 # CACTI Rules
@@ -104,15 +104,10 @@ analyze-sram: $(SRAM_LOGS)
 	@python3 $(PIMAREA_DIR)/cacti/cacti_sram_analyzer.py $(SRAM_LOGS) -o $(SRAM_REPORT)
 	@echo "  Report: $(SRAM_REPORT)"
 
-# PIM area analysis (requires Yosys results; CACTI only for DRAM=cacti_*)
+# Single PIM area analysis (requires Yosys results; CACTI only for DRAM=cacti_*).
+# The batch runs and studies are tests (see below).
 # Usage:
-#   make analyze-pim                    - Run all predefined PIM configs
 #   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n> [TR_RATIO=<r>] [CALIB="<a> <b>"]
-#                                       - Run single config
-#
-# PIM analysis configurations are defined in Makefile.inc
-PIM_AREA_RESULTS := $(ANALYSIS_OUT_DIR)/pim_area_results.log
-PIM_AREA_REPORT  := $(ANALYSIS_OUT_DIR)/pim_area_report.log
 
 # A DRAM name resolves to a generic DRAM config, configs/dram/<name>.cfg, if
 # one exists, and otherwise to the CACTI result, results/cacti/<name>.json.
@@ -130,47 +125,8 @@ ORG_ARGS := $(if $(ROWS),--rows $(ROWS)) $(if $(BITLINES),--bitlines $(BITLINES)
 # Optional calibration configs (see Makefile.inc)
 CALIB_ARGS := $(foreach c,$(CALIB),--calib $(CALIB_CFG_DIR)/$(c).cfg)
 
-# Helper macro: run a group of PIM analyses on generic DRAM configs
-# $(1) = list of DRAM,PIM,SALP[,CALIB+CALIB...] entries, $(2) = group tag
-define run_pim_group
-	@echo "# GROUP: $(2)" >> $(PIM_AREA_RESULTS)
-	@for cfg in $(1); do \
-		dram=$$(echo $$cfg | cut -d',' -f1); \
-		pim=$$(echo $$cfg | cut -d',' -f2); \
-		salp=$$(echo $$cfg | cut -d',' -f3); \
-		calib_args=""; \
-		for c in $$(echo $$cfg | cut -s -d',' -f4 | tr '+' ' '); do \
-			calib_args="$$calib_args --calib $(CALIB_CFG_DIR)/$$c.cfg"; \
-		done; \
-		echo "  -> $$pim ($$dram, SALP=$$salp) [$(2)]"; \
-		python3 $(PIM_AREA) \
-			-dram_spec $(DRAM_CFG_DIR)/$$dram.cfg \
-			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
-			-yosys_results $(YOSYS_ANALYSIS_LOG) \
-			-salp $$salp \
-			$(CALIB_ARGS) $$calib_args \
-			--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) >> $(PIM_AREA_RESULTS) 2>&1; \
-		echo "" >> $(PIM_AREA_RESULTS); \
-	done
-endef
-
-analyze-pim: analyze-yosys
-	@echo "=== PIM Area Analysis ==="
-	@mkdir -p $(ANALYSIS_OUT_DIR)
-	@rm -f $(PIM_AREA_RESULTS)
-	$(call run_pim_group,$(PIM_ANALYSES_ORIGINAL),original)
-	$(call run_pim_group,$(PIM_ANALYSES_UNIFIED),unified)
-	$(call run_pim_group,$(PIM_ANALYSES_SALP_SWEEP),salp_sweep)
-	@python3 $(PIMAREA_DIR)/pim_report_generator.py $(PIM_AREA_RESULTS) -o $(PIM_AREA_REPORT)
-	@echo "  Results: $(PIM_AREA_RESULTS)"
-	@echo "  Report:  $(PIM_AREA_REPORT)"
-
-# Single PIM analysis with custom parameters
-PIM  ?= pim_DRISA_1T1C_nor
-DRAM ?= dram_DDR4_4Gb_x8
-SALP ?= $(PIM_SALP)
-
 PIM_AREA_SINGLE := $(ANALYSIS_OUT_DIR)/pim_area_single.log
+PIM_AREA_SINGLE_JSON := $(ANALYSIS_OUT_DIR)/pim_area_single.json
 
 analyze-pim-single: analyze-yosys $(if $(wildcard $(DRAM_CFG_DIR)/$(DRAM).cfg),,analyze-cacti)
 	@echo "=== PIM Area Analysis (single) ==="
@@ -182,20 +138,23 @@ analyze-pim-single: analyze-yosys $(if $(wildcard $(DRAM_CFG_DIR)/$(DRAM).cfg),,
 		-yosys_results $(YOSYS_ANALYSIS_LOG) \
 		-salp $(SALP) \
 		$(CALIB_ARGS) $(ORG_ARGS) \
-		--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) > $(PIM_AREA_SINGLE) 2>&1
+		--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) \
+		--json $(PIM_AREA_SINGLE_JSON) > $(PIM_AREA_SINGLE) 2>&1
 	@echo "  Results: $(PIM_AREA_SINGLE)"
+	@echo "  Data:    $(PIM_AREA_SINGLE_JSON)"
 
 # =============================================================================
-# Tests (tests/<name>/run.sh; outputs in tests/<name>/outputs/)
+# Tests and studies (tests/<name>/run.sh; outputs in tests/<name>/outputs/)
 # =============================================================================
 # Usage:
-#   make test                           - Run every test
-#   make test-<name>                    - Run one test, e.g. test-cacti_reference
+#   make test                           - Run every test except the CACTI ones
+#   make test-<name>                    - Run one test, e.g. test-whatif_salp
 TESTS        := $(notdir $(patsubst %/run.sh,%,$(wildcard $(TESTS_DIR)/*/run.sh)))
+CACTI_TESTS  := cacti_reference
 TEST_TARGETS := $(addprefix test-,$(TESTS))
 .PHONY: $(TEST_TARGETS)
 
-test: $(TEST_TARGETS)
+test: $(addprefix test-,$(filter-out $(CACTI_TESTS),$(TESTS)))
 
 $(TEST_TARGETS): test-%: analyze-yosys
 	@echo "=== Test: $* ==="

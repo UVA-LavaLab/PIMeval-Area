@@ -62,6 +62,7 @@ Date: 02/15/2026
 
 import argparse
 import configparser
+import json
 import os
 import re
 import sys
@@ -339,6 +340,7 @@ class PimAreaModel:
         self.pim_spec_path = ''
         self.yosys_results_path = ''
         self.output_path = ''
+        self.json_path = ''
         self.salp = 1
         self.salp_str = '1'
         self.mem_cell_ff = 4
@@ -435,8 +437,11 @@ class PimAreaModel:
                                  '6 = commodity DRAM (default: 4). Ignored for generic DRAM configs.')
         parser.add_argument('-o', '--output', type=str, default='',
                             help='Output file path (default: stdout)')
+        parser.add_argument('--json', type=str, default='',
+                            help='Also write all inputs and results to this JSON file')
 
         parsed = parser.parse_args(args)
+        self.json_path = parsed.json
 
         self.dram_spec_path = parsed.dram_spec
         self.pim_spec_path = parsed.pim_spec
@@ -1177,6 +1182,113 @@ class PimAreaModel:
 
         return '\n'.join(lines)
 
+    def results_dict(self):
+        """All inputs and results of the last analyze(), for --json."""
+        spec = self.dram_scaled if self.dram_scaled else self.dram_baseline
+        tr = self.tr_model
+        num_subarrays = spec.num_subarrays_per_bank
+
+        components = []
+        tr_per_bank = {1: 0.0, 2: 0.0}
+        per_bitline = {}
+        bank_level_tr = 0.0
+        for res, comp in zip(self.pim_results, self.pim_components):
+            bank_level = res.comp_type == 'higher_level'
+            tr_per_subarray = res.num_features * res.num_transistors
+            if bank_level:
+                tr_bank = tr_per_subarray * num_subarrays
+                bank_level_tr += tr_bank
+            else:
+                tr_bank = tr_per_subarray * self.salp
+                if not res.is_dcc:
+                    key = res.category or 'uncategorized'
+                    per_bitline[key] = (per_bitline.get(key, 0.0)
+                                        + tr_per_subarray / spec.bitlines_per_subarray)
+            tr_per_bank[res.tier] += tr_bank
+            sram = comp.get('sram')
+            components.append({
+                'name': res.name,
+                'type': res.comp_type,
+                'level': 'bank' if bank_level else 'subarray',
+                'tier': res.tier,
+                'category': res.category,
+                'source': ('rtl' if res.rtl_module else 'sram' if sram
+                           else 'dcc' if res.is_dcc else 'count'),
+                'rtl_module': res.rtl_module,
+                'seq_transistors': comp.get('seq_transistors', 0),
+                'sram_bits': sram[0] if sram else 0,
+                'sram_ports': sram[1] if sram else '',
+                'transistors_per_instance': res.num_transistors,
+                'instances': res.display_count,
+                'instances_per_subarray': res.num_features,
+                'transistors_per_subarray': tr_per_subarray,
+                'transistors_per_bitline': tr_per_subarray / spec.bitlines_per_subarray,
+                'transistors_per_bank': tr_bank,
+                'area_um2_per_subarray': res.area_um2,
+                'pct_of_subarray': res.pct_of_subarray,
+                'note': res.tr_source_note or res.dcc_note,
+            })
+
+        summary = self.area_summary
+        levels = {}
+        for label, baseline, pim in (('subarray', summary.subarray_baseline_um2, summary.subarray_pim_um2),
+                                     ('bank', summary.bank_baseline_um2, summary.bank_pim_um2),
+                                     ('die', summary.die_baseline_um2, summary.die_pim_um2)):
+            levels[label] = {'baseline_um2': baseline, 'pim_um2': pim,
+                             'pct': pim / baseline * 100 if baseline > 0 else 0}
+
+        total_tr = tr_per_bank[1] + tr_per_bank[2]
+        return {
+            'inputs': {
+                'dram_spec': os.path.basename(self.dram_spec_path),
+                'dram_source': self.dram_source,
+                'pim_spec': os.path.basename(self.pim_spec_path),
+                'pim_name': self.pim_name,
+                'salp': self.salp,
+                'salp_str': self.salp_str,
+                'calib': [os.path.basename(p) for p in self.calib_paths],
+                'org_override': self.org_override_note,
+                'mem_cell_ff': self.mem_cell_ff,
+            },
+            'dram': {
+                'tech_nm': spec.tech_nm,
+                'capacity_Gb': spec.total_size_Gb,
+                'num_banks': spec.num_banks,
+                'subarrays_per_bank': num_subarrays,
+                'rows_per_subarray': spec.rows_in_subarray,
+                'bitlines_per_subarray': spec.bitlines_per_subarray,
+                'cell_area_F2': spec.cell_area_F2,
+                'cell_area_um2': spec.cell_area_um2,
+                'subarray_area_um2': spec.subarray_area_um2,
+                'bank_area_um2': spec.bank_area_um2,
+                'die_area_um2': spec.die_area_um2,
+            },
+            'tr_model': {
+                f'tier{tier}': {
+                    'tr_ratio': tr.tr_ratio[tier],
+                    'source': tr.source[tier],
+                    'scale': tr.scale[tier],
+                    'tech_factor': tr.tech_factor[tier],
+                    'effective_ratio': tr.effective_ratio(tier),
+                    'tr_area_um2': tr.tr_area_um2[tier],
+                } for tier in (1, 2)
+            },
+            'sram_eq_tr_per_bit': dict(self.sram_eq_tr),
+            'components': components,
+            'transistors_per_bitline': {
+                **per_bitline,
+                'subarray_level': sum(per_bitline.values()),
+                'bank_level': bank_level_tr / spec.bitlines_per_subarray,
+            },
+            'transistors_per_bank': {
+                'tier1': tr_per_bank[1],
+                'tier2': tr_per_bank[2],
+                'total': total_tr,
+                'tier2_share': tr_per_bank[2] / total_tr if total_tr > 0 else 0,
+            },
+            'area': levels,
+        }
+
     def run(self, args):
         """Run the PIM area analysis."""
         self.parse_args(args)
@@ -1184,6 +1296,11 @@ class PimAreaModel:
         self.read_yosys_results()
         self.read_pim_spec()
         result = self.analyze()
+
+        if self.json_path:
+            with open(self.json_path, 'w', encoding='utf-8') as f:
+                json.dump(self.results_dict(), f, indent=2)
+                f.write('\n')
 
         if self.output_path:
             with open(self.output_path, 'w', encoding='utf-8') as f:

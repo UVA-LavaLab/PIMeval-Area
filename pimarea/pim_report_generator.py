@@ -3,8 +3,9 @@
 """
 Generate a summary report from PIM area analysis results.
 
-Parses pim_area_results.log and produces a compact table showing
-area overhead at subarray, bank, and die levels for each analysis.
+Parses a results log (pim_area.py reports with '# GROUP: <tag>' lines, such as
+tests/<name>/outputs/results.log) and produces a compact table showing area
+overhead at subarray, bank, and die levels for each analysis.
 
 Usage:
     pim_report_generator.py <results_log> [-o <report_file>]
@@ -18,7 +19,7 @@ import re
 
 
 def parse_results(path):
-    """Parse pim_area_results.log and extract summary data per analysis."""
+    """Parse a results log and extract summary data per analysis."""
     with open(path, 'r', encoding='utf-8') as f:
         content = f.read()
 
@@ -162,7 +163,7 @@ def main():
     parser = argparse.ArgumentParser(
         description='Generate PIM area analysis summary report.')
     parser.add_argument('results_log', type=str,
-                        help='Path to pim_area_results.log')
+                        help='Path to a results log, e.g. tests/<name>/outputs/results.log')
     parser.add_argument('-o', '--output', type=str, default='',
                         help='Output report file (default: stdout)')
     args = parser.parse_args()
