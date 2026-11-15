@@ -10,7 +10,7 @@ make test-<name>              # One test, for example make test-whatif_salp
 make cacti                    # Optional CACTI flow, including test-cacti_reference
 ```
 
-Every test depends on the Yosys transistor counts (`make analyze-yosys`), which make runs first. A test script can also be run directly with `bash tests/<name>/run.sh` once `results/analysis/yosys_analysis.log` exists. The environment variable `YOSYS_RESULTS` selects another Yosys results file. A test stops at the first failing run and prints its log.
+Every test depends on the Yosys transistor counts (`make analyze-yosys`), which make runs first. A test script can also be run directly with `tests/<name>/run.sh` once `results/analysis/yosys_analysis.log` exists. The environment variable `YOSYS_RESULTS` selects another Yosys results file. A test stops at the first failing run and prints its log.
 
 ## Shipped Tests
 
