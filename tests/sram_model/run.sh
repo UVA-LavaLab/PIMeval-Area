@@ -16,20 +16,20 @@ TR="--tr_ratio_t1 20 --tr_ratio_t2 40"
 
 group default
 run sram_default $DRAM -pim_spec $TOY -salp 1 $TR
-expect sram_default 'SRAM eq\. T per bit: +1RW 4, 2R1W 12 \(default\)'
-# 1000 b x 4 = 4000 T; 4000 x 40 x A_1T1C = 464.64 um^2 per bank
-expect sram_default 'buf_1rw +BANK +T2 +1 x +4000T = +4000T +464\.64 um\^2 .*\(SRAM 1000 b x 4 eq\. T, 1RW\)'
-# Same at tier 1: 4000 x 20 x A_1T1C = 232.32 um^2
-expect sram_default 'buf_t1 +BANK +T1 +1 x +4000T = +4000T +232\.32 um\^2'
-# 8192 / 1024 = 8 per subarray; 10 b x 12 = 120 T; 8 x 120 x 20 x A_1T1C = 55.76 um^2
-expect sram_default 'buf_2r1w +BL +T1 +8 x +120T = +960T +55\.76 um\^2 .*\(SRAM 10 b x 12 eq\. T, 2R1W\)'
+expect sram_default 'SRAM eq\. T per bit: +1RW 6, 2R1W 10 \(default\)'
+# 1000 b x 6 = 6000 T; 6000 x 40 x A_1T1C = 696.96 um^2 per bank
+expect sram_default 'buf_1rw +BANK +T2 +1 x +6000T = +6000T +696\.96 um\^2 .*\(SRAM 1000 b x 6 eq\. T, 1RW\)'
+# Same at tier 1: 6000 x 20 x A_1T1C = 348.48 um^2
+expect sram_default 'buf_t1 +BANK +T1 +1 x +6000T = +6000T +348\.48 um\^2'
+# 8192 / 1024 = 8 per subarray; 10 b x 10 = 100 T; 8 x 100 x 20 x A_1T1C = 46.46 um^2
+expect sram_default 'buf_2r1w +BL +T1 +8 x +100T = +800T +46\.46 um\^2 .*\(SRAM 10 b x 10 eq\. T, 2R1W\)'
 
 group calib
-run sram_calib $DRAM -pim_spec $TOY -salp 1 $TR --calib $TEST_DIR/calib_sram_eq_tr6.cfg
-expect sram_calib 'SRAM eq\. T per bit: +1RW 6, 2R1W 12 \(calib_sram_eq_tr6\.cfg\)'
-expect sram_calib 'buf_1rw +BANK +T2 +1 x +6000T = +6000T +696\.96 um\^2'
-expect sram_calib 'buf_t1 +BANK +T1 +1 x +6000T = +6000T +348\.48 um\^2'
-expect sram_calib 'buf_2r1w +BL +T1 +8 x +120T = +960T +55\.76 um\^2'
+run sram_calib $DRAM -pim_spec $TOY -salp 1 $TR --calib $TEST_DIR/calib_sram_eq_tr8.cfg
+expect sram_calib 'SRAM eq\. T per bit: +1RW 8, 2R1W 10 \(calib_sram_eq_tr8\.cfg\)'
+expect sram_calib 'buf_1rw +BANK +T2 +1 x +8000T = +8000T +929\.28 um\^2'
+expect sram_calib 'buf_t1 +BANK +T1 +1 x +8000T = +8000T +464\.64 um\^2'
+expect sram_calib 'buf_2r1w +BL +T1 +8 x +100T = +800T +46\.46 um\^2'
 
 # Config errors
 { cat $TOY; echo "rtl_module = add_int8"; } > $OUT_DIR/bad_two_sources.cfg   # added to buf_2r1w

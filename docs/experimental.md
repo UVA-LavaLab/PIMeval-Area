@@ -49,7 +49,7 @@ The two paths are not interchangeable. A CACTI result and a generic config with 
 
 ### SRAM area per bit
 
-`make analyze-sram` runs CACTI on a 1 Mb SRAM with one read-write port (1RW) and with two read ports and one write port (2R1W), and writes `results/analysis/sram_area_report.log` (`pimarea/cacti/cacti_sram_analyzer.py`). At 22 nm, the area per bit is 165.5 F^2 (1RW) and 547.7 F^2 (2R1W), which is 3.50 and 11.59 CACTI minimum logic transistors. The model rounds these up to the default equivalent transistors per bit, 4 and 12, which `[sram]` can override.
+`make analyze-sram` runs CACTI on a 1 Mb SRAM with one read-write port (1RW) and with two read ports and one write port (2R1W), and writes `results/analysis/sram_area_report.log` (`pimarea/cacti/cacti_sram_analyzer.py`). At 22 nm, the area per bit is 165.5 F^2 (1RW) and 547.7 F^2 (2R1W), which is 3.50 and 11.59 CACTI minimum logic transistors. These values are a cross-check for the default equivalent transistors per bit, 6 and 10 (see [model.md](model.md)), which `[sram]` can override.
 
 ## Calibration Configs
 

@@ -5,8 +5,8 @@ Analyze CACTI SRAM logs and compute area per bit in F^2.
 Parses CACTI output for "ram" type configs and reports total area,
 area per bit, and F^2 per bit for comparison across port configurations.
 "eq. T/bit" is the area per bit in CACTI logic transistors (inverter area / 2,
-as in cacti_result_analyzer.py); SRAM_EQ_TR_PER_BIT in pim_area_model.py
-rounds these values.
+as in cacti_result_analyzer.py), a cross-check for SRAM_EQ_TR_PER_BIT in
+pim_area_model.py.
 
 Usage:
     cacti_sram_analyzer.py <cacti_log1> [<cacti_log2> ...]

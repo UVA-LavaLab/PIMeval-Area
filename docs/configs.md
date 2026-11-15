@@ -92,7 +92,7 @@ Keys allowed in every component section:
 A component sets at most one transistor source: `rtl_module`, `num_transistors_per_feature`, or the pair `sram_bits` and `sram_ports`. A component with none of them has zero transistors, which is intended only for `dual_contact_cell` and for components recorded at zero cost.
 
 - `rtl_module` is the top-module name reported by Yosys, which by convention equals the module directory name under `rtl/`. The module must appear in the Yosys results (`results/analysis/yosys_analysis.log`), otherwise the run stops with an error. The count is taken as synthesized, so registers are flip-flops or latches.
-- `sram_bits` and `sram_ports` give `sram_bits x eq_tr` transistors per instance, with `eq_tr` = 4 for `1RW` and 12 for `2R1W` by default (see [model.md](model.md)). The `[sram]` calibration section overrides both values.
+- `sram_bits` and `sram_ports` give `sram_bits x eq_tr` transistors per instance, with `eq_tr` = 6 for `1RW` and 10 for `2R1W` by default (see [model.md](model.md)). The `[sram]` calibration section overrides both values.
 
 ### Component types and count keys
 
@@ -164,7 +164,7 @@ A calibration config holds one or more of the sections below. Each section switc
 | `[tr_ratio]` | `tier1`, `tier2` (default: `tier1`) | Sets `tr_ratio` per tier. The command-line options take precedence. |
 | `[tr_ratio_scale]` | `tier1` (1.0), `tier2` (1.0) | Multiplies the `tr_ratio` of a tier, from any source |
 | `[tech_node]` | `dram_tech_nm` (required), `near_sa_tech_nm` (`dram_tech_nm`), `peripheral_tech_nm` (`dram_tech_nm`) | Multiplies the tier-1 and tier-2 transistor area by `(near_sa_tech_nm / dram_tech_nm)^2` and `(peripheral_tech_nm / dram_tech_nm)^2`. These values change the transistor-area factor; they do not change the baseline area derived from the DRAM config's `tech_nm`. |
-| `[sram]` | `eq_tr_per_bit_1rw` (4), `eq_tr_per_bit_2r1w` (12) | Equivalent transistors per SRAM bit |
+| `[sram]` | `eq_tr_per_bit_1rw` (6), `eq_tr_per_bit_2r1w` (10) | Equivalent transistors per SRAM bit |
 | `[route_complexity]` | `route_weight` (required) | Experimental routing term (see [experimental.md](experimental.md)) |
 
 The sections `[linear_model]` and `[flat_model]` of earlier versions are rejected with a pointer to their replacements.

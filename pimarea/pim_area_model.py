@@ -77,11 +77,11 @@ TIER1_TYPES = ('row_specific', 'bitline_specific', 'dual_contact_cell')
 COMPONENT_CATEGORIES = ('register', 'shift', 'logic', 'in_sa_logic', 'row_activation')
 DEFAULT_MCELL_TO_DIE_RATIO = 0.45       # Memory cell area / die area
 DEFAULT_CORE_TO_DIE_RATIO = 0.75        # Core (subarray) area / die area
-# Equivalent transistors per SRAM bit, priced at the component's tier tr_ratio.
-# CACTI 1Mb SRAM at 22 nm: 165.5 F^2/bit (1RW) and 547.7 F^2/bit (2R1W), divided
-# by the CACTI logic transistor (47.25 F^2) = 3.5 and 11.6, rounded up
-# (make analyze-sram reports both).
-SRAM_EQ_TR_PER_BIT = {'1RW': 4.0, '2R1W': 12.0}
+# Equivalent transistors per SRAM bit: the bitcell transistors, 6T for 1RW and
+# 6T plus two 2-T read ports for 2R1W. Priced at the component's tier tr_ratio,
+# whose allowance for routing, spacing, and whitespace also covers the array
+# periphery to first order.
+SRAM_EQ_TR_PER_BIT = {'1RW': 6.0, '2R1W': 10.0}
 
 # Calibration config (--calib) sections and their keys
 CALIB_SECTIONS = {
