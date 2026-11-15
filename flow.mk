@@ -18,6 +18,7 @@ RESULTS_DIR      := $(REPO_ROOT)/results
 CACTI_OUT_DIR    := $(RESULTS_DIR)/cacti
 YOSYS_OUT_DIR    := $(RESULTS_DIR)/yosys
 ANALYSIS_OUT_DIR := $(RESULTS_DIR)/analysis
+TESTS_DIR        := $(REPO_ROOT)/tests
 
 # =============================================================================
 # CACTI Configuration
@@ -34,7 +35,7 @@ YOSYS_LOGS  := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.log)
 YOSYS_BLIFS := $(foreach m,$(RTL_MODULES),$(YOSYS_OUT_DIR)/$(m)/yosys.blif)
 
 .PHONY: run-cacti run-yosys analyze analyze-cacti analyze-yosys analyze-sram \
-        analyze-pim analyze-pim-single
+        analyze-pim analyze-pim-single cacti test
 
 # =============================================================================
 # CACTI Rules
@@ -70,7 +71,7 @@ $(RUN_YOSYS_MODULES): run-yosys-%: $(YOSYS_OUT_DIR)/%/yosys.blif
 # =============================================================================
 # Analysis Rules
 # =============================================================================
-analyze: analyze-cacti analyze-yosys
+analyze: analyze-yosys
 
 ANALYZE_CACTI_LOG := $(CACTI_OUT_DIR)/analyze_cacti.log
 
@@ -103,7 +104,7 @@ analyze-sram: $(SRAM_LOGS)
 	@python3 $(PIMAREA_DIR)/cacti/cacti_sram_analyzer.py $(SRAM_LOGS) -o $(SRAM_REPORT)
 	@echo "  Report: $(SRAM_REPORT)"
 
-# PIM area analysis (requires CACTI and Yosys results)
+# PIM area analysis (requires Yosys results; CACTI only for DRAM=cacti_*)
 # Usage:
 #   make analyze-pim                    - Run all predefined PIM configs
 #   make analyze-pim-single PIM=<x> DRAM=<y> SALP=<n> [TR_RATIO=<r>] [CALIB="<a> <b>"]
@@ -129,7 +130,7 @@ ORG_ARGS := $(if $(ROWS),--rows $(ROWS)) $(if $(COLUMNS),--columns $(COLUMNS)) \
 # Optional calibration configs (see Makefile.inc)
 CALIB_ARGS := $(foreach c,$(CALIB),--calib $(CALIB_CFG_DIR)/$(c).cfg)
 
-# Helper macro: run a group of PIM analyses
+# Helper macro: run a group of PIM analyses on generic DRAM configs
 # $(1) = list of DRAM,PIM,SALP[,CALIB+CALIB...] entries, $(2) = group tag
 define run_pim_group
 	@echo "# GROUP: $(2)" >> $(PIM_AREA_RESULTS)
@@ -142,10 +143,8 @@ define run_pim_group
 			calib_args="$$calib_args --calib $(CALIB_CFG_DIR)/$$c.cfg"; \
 		done; \
 		echo "  -> $$pim ($$dram, SALP=$$salp) [$(2)]"; \
-		if [ -f $(DRAM_CFG_DIR)/$$dram.cfg ]; then spec=$(DRAM_CFG_DIR)/$$dram.cfg; \
-		else spec=$(CACTI_OUT_DIR)/$$dram.json; fi; \
 		python3 $(PIM_AREA) \
-			-dram_spec $$spec \
+			-dram_spec $(DRAM_CFG_DIR)/$$dram.cfg \
 			-pim_spec $(PIM_CFG_DIR)/$$pim.cfg \
 			-yosys_results $(YOSYS_ANALYSIS_LOG) \
 			-salp $$salp \
@@ -155,7 +154,7 @@ define run_pim_group
 	done
 endef
 
-analyze-pim: analyze-cacti analyze-yosys
+analyze-pim: analyze-yosys
 	@echo "=== PIM Area Analysis ==="
 	@mkdir -p $(ANALYSIS_OUT_DIR)
 	@rm -f $(PIM_AREA_RESULTS)
@@ -168,12 +167,12 @@ analyze-pim: analyze-cacti analyze-yosys
 
 # Single PIM analysis with custom parameters
 PIM  ?= pim_DRISA_1T1C_nor
-DRAM ?= cacti_DDR4_4Gb_DRISA_1T1C
+DRAM ?= dram_DDR4_4Gb_x8
 SALP ?= $(PIM_SALP)
 
 PIM_AREA_SINGLE := $(ANALYSIS_OUT_DIR)/pim_area_single.log
 
-analyze-pim-single: analyze-cacti analyze-yosys
+analyze-pim-single: analyze-yosys $(if $(wildcard $(DRAM_CFG_DIR)/$(DRAM).cfg),,analyze-cacti)
 	@echo "=== PIM Area Analysis (single) ==="
 	@echo "  -> $(PIM) ($(DRAM), SALP=$(SALP))"
 	@mkdir -p $(ANALYSIS_OUT_DIR)
@@ -185,3 +184,26 @@ analyze-pim-single: analyze-cacti analyze-yosys
 		$(CALIB_ARGS) $(ORG_ARGS) \
 		--mem_cell_ff $(MEM_CELL_FF) $(TR_RATIO_ARGS) > $(PIM_AREA_SINGLE) 2>&1
 	@echo "  Results: $(PIM_AREA_SINGLE)"
+
+# =============================================================================
+# Tests (tests/<name>/run.sh; outputs in tests/<name>/outputs/)
+# =============================================================================
+# Usage:
+#   make test                           - Run every test
+#   make test-<name>                    - Run one test, e.g. test-cacti_reference
+TESTS        := $(notdir $(patsubst %/run.sh,%,$(wildcard $(TESTS_DIR)/*/run.sh)))
+TEST_TARGETS := $(addprefix test-,$(TESTS))
+.PHONY: $(TEST_TARGETS)
+
+test: $(TEST_TARGETS)
+
+$(TEST_TARGETS): test-%: analyze-yosys
+	@echo "=== Test: $* ==="
+	@bash $(TESTS_DIR)/$*/run.sh
+
+test-cacti_reference: analyze-cacti
+
+# =============================================================================
+# Optional CACTI flow: CACTI DRAM and SRAM results and the CACTI reference runs
+# =============================================================================
+cacti: analyze-cacti analyze-sram test-cacti_reference

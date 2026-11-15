@@ -212,6 +212,7 @@ __marimo__/
 # PIMarea tool builds and generated results
 /build/
 /results/
+/tests/*/outputs/
 
 # MacOS
 .DS_Store

@@ -14,19 +14,19 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
 
 ```
   DRAM Specification                      PIM RTL Modules
-  (CACTI configs)                         (Verilog)
+  configs/dram/*.cfg                      (Verilog)
+  (optional: CACTI JSON)                       |
+        |                                      v
+        |                                   [Yosys]
         |                                      |
-        v                                      v
-     [CACTI]                                [Yosys]
+        |                                      v
+        |                               results/yosys/*/*/yosys.log
         |                                      |
-        v                                      v
-  results/cacti/*.log                   results/yosys/*/*/yosys.log
+        |                                      v
+        |                            [yosys_blif_analyzer.py]
         |                                      |
-        v                                      v
-  [cacti_result_analyzer.py]         [yosys_blif_analyzer.py]
-        |                                      |
-        v                                      v
-  results/cacti/*.json                results/analysis/yosys_analysis.log
+        |                                      v
+        |                         results/analysis/yosys_analysis.log
         |                                      |
         +----------------+   +-----------------+
                          |   |
@@ -34,14 +34,16 @@ The methodology reduces PIM digital logic (specified in Verilog RTL) to transist
               +---------------------------+
               |   pim_area.py              |
               |   + PIM arch config        |
+              |   + tr_ratio, SALP         |
               |   + Calib configs (opt.)   |
-              |   + SALP parameter         |
               +---------------------------+
                          |
                          v
               results/analysis/pim_area_results.log
               results/analysis/pim_area_report.log
 ```
+
+The default flow needs only Yosys. CACTI is an optional feature (`make cacti`): it runs CACTI, converts its results to JSON (`results/cacti/*.json`), and runs the CACTI reference test.
 
 ## Supported PIM Architectures
 
@@ -75,47 +77,76 @@ CACTI and Yosys are git submodules under `third_party/`. From the repository roo
 ```bash
 make submodules   # Initialize and sync third_party/cacti and third_party/yosys
 make tools        # Build CACTI and Yosys into build/ (incremental; JOBS=<n> to override)
-make              # Run all: CACTI, Yosys, analysis, SRAM, and PIM area (builds missing tools)
+make              # Run Yosys, its analysis, and the PIM area analyses (no CACTI)
 make help         # Show all targets and parameters
 ```
 
-Rerun `make submodules` and `make tools` after pulling a commit that updates a submodule; the flow uses CACTI options that older CACTI builds do not support.
+Rerun `make submodules` and `make tools` after pulling a commit that updates a submodule; the CACTI flow uses CACTI options that older CACTI builds do not support.
 
 ### Individual Targets
 
 ```bash
-make build-cacti            # Build CACTI only
 make build-yosys            # Build Yosys only
-make run-cacti              # Run CACTI on all configs/cacti/*.cfg
 make run-yosys              # Synthesize all RTL modules in rtl/
 make run-yosys-aim/aim_bf16_mul   # Synthesize one RTL module
-make analyze                # Analyze CACTI and Yosys results
-make analyze-sram           # Compare SRAM area across port configurations
-make analyze-pim            # Run all predefined PIM area analyses
-make clean                  # Remove generated results (results/)
+make analyze-yosys          # Transistor counts and netlist features from Yosys
+make analyze-pim            # Run all predefined PIM area analyses (Makefile.inc)
+make test                   # Run every test in tests/ (make test-<name> runs one)
+make clean                  # Remove generated results (results/, tests/*/outputs/)
 make clean-tools            # Remove tool builds (build/)
+```
+
+Optional CACTI flow:
+
+```bash
+make cacti                  # Run CACTI, analyze DRAM and SRAM results, run test-cacti_reference
+make build-cacti            # Build CACTI only
+make run-cacti              # Run CACTI on all configs/cacti/*.cfg
+make analyze-cacti          # Convert CACTI logs to JSON
+make analyze-sram           # Compare SRAM area across port configurations
 ```
 
 ### Single PIM Analysis
 
 ```bash
-make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16
-make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16 TR_RATIO=20
-make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16 TR_RATIO_T1=30 TR_RATIO_T2=60
+make analyze-pim-single DRAM=dram_DDR4_4Gb_x8 PIM=pim_Fulcrum_int SALP=16
+make analyze-pim-single DRAM=dram_DDR4_4Gb_x8 PIM=pim_Fulcrum_int SALP=16 TR_RATIO=20
+make analyze-pim-single DRAM=dram_DDR4_4Gb_x8 PIM=pim_Fulcrum_int SALP=16 TR_RATIO_T1=30 TR_RATIO_T2=60
+make analyze-pim-single DRAM=cacti_DDR4_8Gb_x16_3200 PIM=pim_Fulcrum_int SALP=16   # CACTI spec (runs CACTI)
 ```
 
 ### DRAM Specification
 
-The DRAM baseline comes from one of two sources. `DRAM=<name>` uses `configs/dram/<name>.cfg` if it exists and otherwise the CACTI result `results/cacti/<name>.json`.
+`DRAM=<name>` uses the generic config `configs/dram/<name>.cfg` if it exists, and otherwise the CACTI result `results/cacti/<name>.json`.
 
-- **Generic DRAM physical model** (`configs/dram/dram_*.cfg`). The config gives the organization (banks, subarrays per bank, rows, columns, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
-- **CACTI** (`configs/cacti/cacti_*.cfg`, run by `make run-cacti`). Areas and transistor sizes are extracted from the CACTI output.
+- **Generic DRAM physical model** (`configs/dram/dram_*.cfg`, the default). The config gives the organization (banks, subarrays per bank, rows, columns, and optionally a capacity check) and the physical parameters (technology node, 1T1C cell area in F^2, the cell-to-subarray area ratio, and the core-to-die area ratio). Subarray, bank, and die areas follow from these values; CACTI is not needed. `MEM_CELL_FF` does not apply.
+- **CACTI** (optional; `configs/cacti/cacti_*.cfg`, run by `make cacti`). Areas and transistor sizes are extracted from the CACTI output.
 
-For generic DRAM configs, `--rows N` and `--columns N` (`ROWS`, `COLUMNS` in make) override the subarray shape. `--keep subarrays` (default) keeps the subarrays per bank, so capacity changes; `--keep capacity` (`KEEP=capacity`) keeps the bank capacity and recomputes the subarray count, which must divide evenly. Subarray-level overhead does not depend on this choice; bank and die overhead, and SALP `half`/`full`, do. The overrides are rejected for CACTI specs, whose areas belong to CACTI's own organization.
+Generic DRAM configs (banks x subarrays per bank x rows x bitlines):
+
+| Config | Organization | Used for |
+|--------|--------------|----------|
+| `dram_DDR4_4Gb_x8.cfg` | 16 x 32 x 1024 x 8192 (4 Gb) | Unified baseline and SALP sweep; SIMDRAM, DRAM-AP, BankLevel, and AiM setups (PIMeval per-chip organization; AiM 4 Gb) |
+| `dram_DDR4_8Gb_x16.cfg` | 8 x 64 x 1024 x 16384 (8 Gb) | DDR4 8Gb x16 part |
+| `dram_ReDRAM_1Gb.cfg` | 256 x 16 x 1024 x 256 (1 Gb) | ReDRAM setup |
+| `dram_DRISA_4Gb.cfg` | 512 x 16 x 256 x 2048 (4 Gb) | DRISA setup |
+| `dram_Fulcrum_8Gb.cfg` | 64 x 32 x 512 x 8192 (8 Gb) | Fulcrum setup (one HBM layer) |
+
+Bank count never changes an overhead percentage, and at SALP `half` or `full` neither does the subarray count; at a fixed SALP and for bank-level designs, bank and die overhead scale with 1 / subarrays per bank.
+
+For what-if analysis on top of a DRAM config, `--rows N` and `--columns N` (`ROWS`, `COLUMNS` in make) override the subarray shape. `--keep subarrays` (default) keeps the subarrays per bank, so capacity changes; `--keep capacity` (`KEEP=capacity`) keeps the bank capacity and recomputes the subarray count, which must divide evenly. Subarray-level overhead does not depend on this choice; bank and die overhead at a fixed SALP do. The overrides are rejected for CACTI specs, whose areas belong to CACTI's own organization.
 
 ```bash
-make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_DRISA_1T1C_nor SALP=1 TR_RATIO=20 ROWS=256 COLUMNS=2048
+make analyze-pim-single DRAM=dram_DRISA_4Gb PIM=pim_DRISA_1T1C_nor SALP=full TR_RATIO=20 ROWS=1024
 ```
+
+### Tests
+
+Each test is a folder `tests/<name>/` with a `run.sh` (one `pim_area.py` call per line, using the helpers in `tests/common.sh`) and an `outputs/` folder (git-ignored) with one log per run, `summary.txt` (Area Summary of every run), and, where a test calls `report`, `report.txt`.
+
+| Test | Content |
+|------|---------|
+| `cacti_reference` | Optional CACTI flow: each paper's CACTI config, the CACTI DDR4 8Gb x16 baseline, and a SALP sweep, with `calib_tier2_6x` and the AiM calibrations |
 
 ### Transistor Area Ratio (tr_ratio)
 
@@ -137,7 +168,7 @@ R[tier]  = tr_ratio[tier] x scale[tier] x (tier_tech / dram_tech)^2
 
 | Config | Section | Effect |
 |--------|---------|--------|
-| `calib_tier2_6x.cfg` | `[tr_ratio_scale] tier2 = 6.0` | Multiplies the tier-2 ratio from any source; with CACTI specs, 175x (the make default) |
+| `calib_tier2_6x.cfg` | `[tr_ratio_scale] tier2 = 6.0` | Multiplies the tier-2 ratio from any source; with CACTI specs, 175x (used by `tests/cacti_reference`) |
 | `calib_sram_AiM.cfg` | `[sram] rtl_modules = aim_global_buffer` | Sequential transistors of listed modules use the tier-1 area (`N_sram`). CACTI DRAM specs only: it approximates SRAM only with the CACTI-derived tier-1 transistor |
 | `calib_tech_AiM.cfg` | `[tech_node] dram_tech_nm = 18`, `peripheral_tech_nm = 50` | Experimental: per-tier logic node relative to the memory-cell node; tier 1 uses `near_sa_tech_nm` |
 | `calib_route_0p5GHz.cfg`, `calib_route_1GHz.cfg` | `[route_complexity] route_weight = 1.057 / 0.956` | Experimental: adds `route_weight x Sum min(fanout,16)^2` transistor-equivalents (`route_tr`) for components with Yosys results |
@@ -149,22 +180,24 @@ The route complexity term comes from the DC regression in `pimarea/calibration/`
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `PIM_SALP` | Subarray-level parallelism (`half`, `full`, or integer N) | `half` |
-| `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area | CACTI-derived or `30` |
-| `CALIB` | Optional calibration config names in `configs/calibration/` | `calib_tier2_6x` |
+| `TR_RATIO`, `TR_RATIO_T1`, `TR_RATIO_T2` | Logic transistor area / 1T1C cell area, the same for every run | `30` |
+| `ROWS`, `COLUMNS`, `KEEP` | What-if subarray shape for `analyze-pim-single` | DRAM config |
+| `CALIB` | Optional calibration config names in `configs/calibration/` | none |
 | `MEM_CELL_FF` | CACTI 1T1C memory cell area in F^2 (4 = CACTI default, 6 = commodity DRAM) | `6` |
 
 Example with custom parameters:
 ```bash
-make analyze-pim PIM_SALP=full
-make analyze-pim-single DRAM=dram_DDR4_8Gb_x16_3200 PIM=pim_AiM SALP=1 CALIB="calib_sram_AiM calib_tech_AiM"
+make analyze-pim PIM_SALP=full TR_RATIO=20
+make analyze-pim-single DRAM=cacti_DDR4_4Gb_AiM PIM=pim_AiM_original SALP=1 CALIB="calib_tier2_6x calib_tech_AiM calib_sram_AiM"
 ```
 
 ## Source Code Organization
 
 ```
 Makefile                # Top-level: tool builds, targets, includes flow.mk
-flow.mk                 # Analysis flow rules (CACTI runs, synthesis, area analysis)
+flow.mk                 # Analysis flow rules (synthesis, area analysis, tests, optional CACTI)
 Makefile.inc            # Configuration lists (RTL modules, PIM analyses)
+tests/                  # Self-contained tests: common.sh, <name>/run.sh, <name>/outputs/
 third_party/
   cacti/                # CACTI submodule (DRAM area and timing)
   yosys/                # Yosys submodule (synthesis, includes ABC)

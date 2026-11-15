@@ -6,7 +6,7 @@
 # Usage: make help
 #
 # Variables on the command line are passed to the flow, e.g.
-#   make analyze-pim-single PIM=pim_Fulcrum_int DRAM=cacti_DDR4_8Gb_x16_3200 SALP=16
+#   make analyze-pim-single PIM=pim_Fulcrum_int DRAM=dram_DDR4_4Gb_x8 SALP=16
 
 REPO_ROOT   := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 THIRD_PARTY := $(REPO_ROOT)/third_party
@@ -29,7 +29,7 @@ JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
 .PHONY: all help submodules tools build-cacti build-yosys clean clean-tools
 
-all: run-cacti run-yosys analyze analyze-sram analyze-pim
+all: run-yosys analyze-yosys analyze-pim
 
 help:
 	@echo "PIMarea Makefile"
@@ -41,25 +41,30 @@ help:
 	@echo "  make build-yosys          - Build Yosys only (includes yosys-abc)"
 	@echo ""
 	@echo "Run (Python 3 environment required; missing tools are built first):"
-	@echo "  make                      - Run everything: CACTI, Yosys, analysis, SRAM, PIM area"
-	@echo "  make run-cacti            - Run CACTI on all configs/cacti/*.cfg"
+	@echo "  make                      - Run Yosys, its analysis, and the PIM area analyses (no CACTI)"
 	@echo "  make run-yosys            - Synthesize all RTL modules in rtl/"
 	@echo "  make run-yosys-<fam>/<m>  - Synthesize one module, e.g. run-yosys-aim/aim_bf16_mul"
-	@echo "  make analyze              - Analyze CACTI and Yosys results"
-	@echo "  make analyze-sram         - Compare SRAM area across port configurations"
+	@echo "  make analyze-yosys        - Transistor counts and netlist features from Yosys"
 	@echo "  make analyze-pim          - Run all predefined PIM area analyses (Makefile.inc)"
-	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<cacti> SALP=<n>"
+	@echo "  make analyze-pim-single PIM=<cfg> DRAM=<dram cfg or cacti_*> SALP=<n>"
+	@echo "  make test                 - Run every test in tests/ (test-<name> runs one)"
+	@echo ""
+	@echo "Optional CACTI flow:"
+	@echo "  make cacti                - Run CACTI, analyze its DRAM and SRAM results, run test-cacti_reference"
+	@echo "  make run-cacti            - Run CACTI on all configs/cacti/*.cfg"
+	@echo "  make analyze-cacti        - Convert CACTI logs to JSON"
+	@echo "  make analyze-sram         - Compare SRAM area across port configurations"
 	@echo ""
 	@echo "PIM analysis parameters:"
 	@echo "  PIM_SALP=<half|full|N>    - Subarray-level parallelism (default: $(PIM_SALP))"
-	@echo "  TR_RATIO, TR_RATIO_T1/T2  - Logic transistor area / 1T1C cell area (default: CACTI-derived or 30)"
-	@echo "  ROWS, COLUMNS, KEEP       - Subarray shape override for generic DRAM configs; KEEP=subarrays|capacity"
+	@echo "  TR_RATIO, TR_RATIO_T1/T2  - Logic transistor area / 1T1C cell area (default: 30)"
+	@echo "  ROWS, COLUMNS, KEEP       - What-if subarray shape for analyze-pim-single; KEEP=subarrays|capacity"
 	@echo "  Optional:"
-	@echo "  CALIB=\"<name> ...\"        - Calibration configs in configs/calibration/ (default: $(CALIB))"
+	@echo "  CALIB=\"<name> ...\"        - Calibration configs in configs/calibration/ (default: none)"
 	@echo "  MEM_CELL_FF=<4|6>         - CACTI 1T1C cell area in F^2; 4=CACTI default, 6=commodity DRAM (default: $(MEM_CELL_FF))"
 	@echo ""
 	@echo "Clean:"
-	@echo "  make clean                - Remove results/"
+	@echo "  make clean                - Remove results/ and tests/*/outputs/"
 	@echo "  make clean-tools          - Remove build/"
 
 submodules:
@@ -95,7 +100,7 @@ $(YOSYS_BIN):
 include $(REPO_ROOT)/flow.mk
 
 clean:
-	rm -rf $(RESULTS_DIR)
+	rm -rf $(RESULTS_DIR) $(TESTS_DIR)/*/outputs
 
 clean-tools:
 	rm -rf $(BUILD_DIR)
