@@ -1,0 +1,6 @@
+# Python packages for the calibration scripts in pimarea/calibration/.
+# The area model, the Yosys analyzer, the CACTI parsers, and the tests use the
+# Python standard library only. Tested with Python 3.10.6.
+numpy==1.24.1
+matplotlib==3.8.4
+scipy==1.15.3
