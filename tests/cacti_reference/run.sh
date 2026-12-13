@@ -15,12 +15,13 @@ K=$CONFIGS/calibration
 CACTI_ARGS="--mem_cell_ff 6 --calib $K/calib_tier2_6x.cfg"
 AIM_TECH="--calib $K/calib_tech_AiM.cfg"
 
-# Original paper setups (each paper's own CACTI config)
+# Original paper setups (each paper's own CACTI config). The ReDRAM paper does
+# not specify SALP, so orig_ReDRAM assumes half.
 group original
-run orig_ReDRAM          -dram_spec $D/cacti_DDR4_1Gb_ReDRAM.json     -pim_spec $P/pim_ReDRAM.cfg           -salp full $CACTI_ARGS
-run orig_DRISA_nor       -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_nor.cfg   -salp full $CACTI_ARGS
-run orig_DRISA_mixed     -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_mixed.cfg -salp full $CACTI_ARGS
-run orig_DRISA_adder     -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_adder.cfg -salp full $CACTI_ARGS
+run orig_ReDRAM          -dram_spec $D/cacti_DDR4_1Gb_ReDRAM.json     -pim_spec $P/pim_ReDRAM.cfg           -salp half $CACTI_ARGS
+run orig_DRISA_nor       -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_nor.cfg   -salp half $CACTI_ARGS
+run orig_DRISA_mixed     -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_mixed.cfg -salp half $CACTI_ARGS
+run orig_DRISA_adder     -dram_spec $D/cacti_DDR4_4Gb_DRISA_1T1C.json -pim_spec $P/pim_DRISA_1T1C_adder.cfg -salp half $CACTI_ARGS
 run orig_Fulcrum_int     -dram_spec $D/cacti_DDR4_8Gb_Fulcrum.json    -pim_spec $P/pim_Fulcrum_int.cfg      -salp half $CACTI_ARGS
 run orig_Fulcrum_int_fp  -dram_spec $D/cacti_DDR4_8Gb_Fulcrum.json    -pim_spec $P/pim_Fulcrum_int_fp.cfg   -salp half $CACTI_ARGS
 run orig_DRAM_AP         -dram_spec $D/cacti_DDR4_8Gb_PIMbench.json   -pim_spec $P/pim_DRAM_AP_4reg.cfg     -salp half $CACTI_ARGS

@@ -3,7 +3,7 @@
 # Author: Deyuan Guo
 # Date: 11/14/2026
 #
-# The three DRISA 1T1C variants on dram_DRISA_4Gb (published SALP full) with
+# The three DRISA 1T1C variants on dram_DRISA_4Gb (published SALP half) with
 # --rows overridden from 128 to 4096, keeping subarrays per bank (so the
 # capacity changes), at tr_ratio n = 20, 30, 40 (both tiers). The logic per
 # bitline stays fixed, so the subarray overhead falls as 1 / rows.
@@ -19,7 +19,7 @@ for n in 20 30 40; do
         for rows in 128 256 384 512 768 1024 1536 2048 4096; do
             run "DRISA_${variant}_r${rows}_n$n" $DRAM \
                 -pim_spec "$CONFIGS/pim/pim_DRISA_1T1C_$variant.cfg" \
-                -salp full --rows "$rows" --tr_ratio "$n"
+                -salp half --rows "$rows" --tr_ratio "$n"
         done
     done
 done

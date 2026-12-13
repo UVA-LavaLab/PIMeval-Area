@@ -16,7 +16,7 @@ Every test depends on the Yosys transistor counts (`make analyze-yosys`), which 
 
 | Test | Content | Runs |
 |------|---------|------|
-| `paper_setups` | Each design on its own publication's DRAM config and SALP, with tr_ratio 20, 30, and 40. FlexiDRAM has no published organization and is omitted. | 30 |
+| `paper_setups` | Each design on its own publication's DRAM config and SALP, with tr_ratio 20, 30, and 40. FlexiDRAM has no published organization and ReDRAM no published SALP, so both are omitted. | 27 |
 | `unified_bank` | All designs on `dram_DDR4_4Gb_x8` at SALP 1, with tr_ratio 20, 30, and 40 | 36 |
 | `whatif_drisa_rows` | The three DRISA variants on `dram_DRISA_4Gb` with 128 to 4096 rows per subarray, with tr_ratio 20, 30, and 40 | 81 |
 | `whatif_salp` | Subarray-level designs with 1 to 32 PIM-enabled subarrays per bank on `dram_DDR4_4Gb_x8`, with tr_ratio 30. The open-bitline limit of 16 is included, and 32 is a full-bank reference. BankLevel and AiM run at SALP 1. | 56 |

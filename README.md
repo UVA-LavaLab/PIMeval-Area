@@ -59,8 +59,8 @@ These configurations reconstruct selected PIM components; they are not complete 
 ## Quick Start
 
 ```bash
-git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMarea.git
-cd PIMarea
+git clone --recurse-submodules https://github.com/UVA-LavaLab/PIM-Area.git
+cd PIM-Area
 make              # Build Yosys if needed, synthesize RTL, and run default tests
 make help         # List all targets and parameters
 

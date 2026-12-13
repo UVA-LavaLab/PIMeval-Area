@@ -5,17 +5,19 @@
 #
 # Every design that publishes a DRAM organization, on that organization and
 # its paper's SALP, at tr_ratio n = 20, 30, 40 (both tiers). FlexiDRAM has no
-# published organization; see unified_bank. Run names: <design>_n<n>.
+# published organization and ReDRAM no published SALP; see unified_bank.
+# SIMDRAM publishes no SALP either; its SALP 1 is a placeholder, and its
+# counted area is zero at any SALP.
+# Run names: <design>_n<n>.
 
 source "$(dirname "$0")/../common.sh"
 
 # design  dram_config  pim_config  salp
 SETUPS="
 SIMDRAM         dram_DDR4_4Gb_x8   pim_SIMDRAM           1
-ReDRAM          dram_ReDRAM_1Gb    pim_ReDRAM            full
-DRISA_nor       dram_DRISA_4Gb     pim_DRISA_1T1C_nor    full
-DRISA_mixed     dram_DRISA_4Gb     pim_DRISA_1T1C_mixed  full
-DRISA_adder     dram_DRISA_4Gb     pim_DRISA_1T1C_adder  full
+DRISA_nor       dram_DRISA_4Gb     pim_DRISA_1T1C_nor    half
+DRISA_mixed     dram_DRISA_4Gb     pim_DRISA_1T1C_mixed  half
+DRISA_adder     dram_DRISA_4Gb     pim_DRISA_1T1C_adder  half
 DRAM_AP         dram_DDR4_4Gb_x8   pim_DRAM_AP_4reg      half
 BankLevel       dram_DDR4_4Gb_x8   pim_BankLevel_int     1
 Fulcrum_int     dram_Fulcrum_8Gb   pim_Fulcrum_int       half
