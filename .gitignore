@@ -209,7 +209,7 @@ __marimo__/
 # CACTI
 *.cfg.out
 
-# PIMarea tool builds and generated results
+# PIMeval-Area tool builds and generated results
 /build/
 /results/
 /tests/*/outputs/

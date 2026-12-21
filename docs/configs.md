@@ -1,6 +1,6 @@
 # Configuration Reference
 
-PIMarea reads three types of configuration files, all in INI syntax as parsed by Python `configparser`.
+PIMeval-Area reads three types of configuration files, all in INI syntax as parsed by Python `configparser`.
 
 | Config type | Location | Selected by |
 |------|----------|-------------|

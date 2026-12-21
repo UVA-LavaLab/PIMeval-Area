@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
 echo "============================================"
-echo " PIM Area Model Calibration"
+echo " PIMeval-Area Calibration"
 echo "============================================"
 echo ""
 

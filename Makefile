@@ -1,4 +1,4 @@
-# PIMarea - Top-level Makefile
+# PIMeval-Area - Top-level Makefile
 #
 # Builds the third-party tools (CACTI, Yosys) out of tree into build/ and runs
 # the PIM area flow (flow.mk) with outputs in results/.
@@ -32,7 +32,7 @@ JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 all: run-yosys analyze-yosys test
 
 help:
-	@echo "PIMarea Makefile"
+	@echo "PIMeval-Area Makefile"
 	@echo ""
 	@echo "Setup:"
 	@echo "  make submodules           - git submodule update --init --recursive"

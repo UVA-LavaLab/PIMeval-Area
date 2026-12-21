@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PIM Area Model - main entry point. Runs the area analysis for one setup.
+PIMeval-Area - main entry point. Runs the area analysis for one setup.
 
 Copyright (c) 2025-2026 University of Virginia
 This file is licensed under the MIT License.

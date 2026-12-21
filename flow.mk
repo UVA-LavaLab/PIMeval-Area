@@ -1,4 +1,4 @@
-# PIM Area Model - Analysis flow rules
+# PIMeval-Area - Analysis flow rules
 # Author: Deyuan Guo
 # Date: 02/15/2026
 #

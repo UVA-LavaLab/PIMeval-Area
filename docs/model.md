@@ -69,7 +69,7 @@ die overhead      = num_banks x (k x L + G) / A_die
 
 `A_subarray`, `A_bank`, and `A_die` are the baseline areas of the DRAM specification. For a DRAM config, `A_bank = S x A_subarray` and `A_die = num_banks x A_bank / core_to_die_ratio`, so the die overhead equals the bank overhead times `core_to_die_ratio`.
 
-The subarray overhead is a one-subarray-equivalent cost. For subarray-scope comparison, PIMarea treats a bank-level PIM design as a special SALP-1 design. The complete bank-level hardware is attributed to one active PIM subarray and compared with that subarray's baseline area.
+The subarray overhead is a one-subarray-equivalent cost. For subarray-scope comparison, PIMeval-Area treats a bank-level PIM design as a special SALP-1 design. The complete bank-level hardware is attributed to one active PIM subarray and compared with that subarray's baseline area.
 
 This is an accounting convention for comparing bank-level and subarray-level designs. The hardware remains physically at bank scope. The bank and die calculations count the hardware once per bank and amortize its cost over the complete bank baseline. For a design containing only bank-level hardware, the one-subarray-equivalent overhead is `S` times its physical bank overhead.
 
@@ -99,7 +99,7 @@ The following hold for DRAM configs without the experimental route-complexity te
 
 The model estimates area from transistor counts and does not perform layout. The main physical effects it does not capture are listed below.
 
-- **Layout and pitch.** The default `tr_ratio` includes an aggregate allowance for routing, spacing, and whitespace, but PIMarea does not perform layout or check pitch matching. Architecture-specific wiring and buses, clock and control distribution, and power delivery are not modeled explicitly. The experimental routing term adds a netlist-dependent routing estimate but still does not perform placement or routing.
+- **Layout and pitch.** The default `tr_ratio` includes an aggregate allowance for routing, spacing, and whitespace, but PIMeval-Area does not perform layout or check pitch matching. Architecture-specific wiring and buses, clock and control distribution, and power delivery are not modeled explicitly. The experimental routing term adds a netlist-dependent routing estimate but still does not perform placement or routing.
 - **Device sizing.** All transistors of a tier have the same area. Devices larger than minimum-size logic, such as wordline drivers or sense-amplifier transistors, are not distinguished.
 - **Shape-independent area fractions.** In a physical array, the sense-amplifier stripes and sub-wordline drivers take a share of the subarray that depends on the number of rows and bitlines. The model keeps `cell_to_subarray_ratio` constant, so a change of subarray shape (`--rows`, `--bitlines`) changes the overhead only through the formula, not through a re-layout. The bank area is the sum of its subarray areas, and structures shared by a bank, such as the global row decoder and the global data lines, fall in the area outside the core.
 - **Modified baseline circuits.** A component that replaces an existing circuit, such as a sense amplifier with added logic, is counted with all of its transistors. The area of the circuit it replaces is not subtracted.

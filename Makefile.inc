@@ -1,4 +1,4 @@
-# Makefile.inc - Configuration lists for PIM Area Model
+# Makefile.inc - Configuration lists for PIMeval-Area
 # Author: Deyuan Guo
 # Date: 02/15/2026
 #

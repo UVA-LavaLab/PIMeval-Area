@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PIM Area Model - Analyze PIM architecture area overhead.
+PIMeval-Area - Analyze PIM architecture area overhead.
 
 Copyright (c) 2025-2026 University of Virginia
 This file is licensed under the MIT License.
@@ -410,7 +410,7 @@ class PimAreaModel:
     def parse_args(self, args):
         """Parse command line arguments."""
         parser = argparse.ArgumentParser(
-            description='PIM Area Model - Estimate PIM architecture area overhead.')
+            description='PIMeval-Area - Estimate PIM architecture area overhead.')
         parser.add_argument('-dram_spec', type=str, required=True,
                             help='Generic DRAM config (configs/dram/dram_*.cfg) or '
                                  'CACTI JSON output file (results/cacti/cacti_*.json)')

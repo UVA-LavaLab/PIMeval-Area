@@ -140,7 +140,7 @@ results/                # Generated outputs (git-ignored): yosys/, analysis/, ca
 If you use PIMeval-Area in your work, please cite our [arXiv paper](https://arxiv.org/abs/2612.29893):
 
 ```bibtex
-@article{pimeval2026area,
+@article{guo2026pimevalarea_arxiv,
   title   = {{PIMeval-Area}: Compositional Area Modeling for {DRAM}-Based Processing-in-Memory},
   author  = {Deyuan Guo and Ashish Venkat and Kevin Skadron},
   journal = {arXiv preprint arXiv:2612.29893},

@@ -1,5 +1,5 @@
 """
-PIM Area Model package.
+PIMeval-Area package.
 
 Core:
     pim_area_model.py        Area model for one DRAM + PIM setup (entry: ../pim_area.py)

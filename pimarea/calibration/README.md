@@ -1,4 +1,4 @@
-# PIM Area Model Calibration
+# PIMeval-Area Calibration
 
 Optional feature: calibration data and the standalone regression scripts that
 produced the values in `configs/calibration/`. The inputs are a frozen snapshot —
