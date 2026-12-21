@@ -1,12 +1,12 @@
-# PIMarea: A Cost-modeling Framework for Enabling Architectural Design Space Exploration of DRAM PIM Architectures
+# PIMeval-Area: Compositional Area Modeling for DRAM-Based Processing-in-Memory
 
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 ## Overview
 
-PIMarea is a first-order cost-modeling framework that enables architectural design space exploration of DRAM processing-in-memory (PIM) architectures. It compares reconstructed PIM designs under shared DRAM organizations and area assumptions. The framework intentionally omits many physical-design details and is intended for early architectural comparison rather than layout-accurate absolute area prediction.
+PIMeval-Area is a first-order cost-modeling framework that enables architectural design space exploration of DRAM processing-in-memory (PIM) architectures. It compares reconstructed PIM designs under shared DRAM organizations and area assumptions. The framework intentionally omits many physical-design details and is intended for early architectural comparison rather than layout-accurate absolute area prediction. PIMeval-Area is designed for use with the [PIMeval](https://github.com/UVA-LavaLab/PIMeval-PIMbench) simulator but does not depend on it.
 
-PIMarea synthesizes Verilog RTL with Yosys and reduces each component to a transistor count. In the default model, `tr_ratio` is the effective occupied area assigned to one logic transistor, expressed in multiples of a 1T1C DRAM cell area. It includes the associated routing overhead, spacing, and layout whitespace rather than only the transistor device footprint. Separate ratios may be assigned to near-sense-amplifier logic (tier 1) and standard-cell logic (tier 2). The experimental route-complexity mode instead uses `tr_ratio` for the base transistor and placement area and adds a netlist-dependent routing term. SRAM components are specified by capacity and port type. PIMarea composes these components according to their replication scope and reports added area relative to the subarray, bank, and die. SALP (subarray-level parallelism) controls how many PIM-enabled subarrays per bank carry subarray-level hardware. CACTI DRAM results and calibration configs are optional.
+PIMeval-Area synthesizes Verilog RTL with Yosys and reduces each component to a transistor count. In the default model, `tr_ratio` is the effective occupied area assigned to one logic transistor, expressed in multiples of a 1T1C DRAM cell area. It includes the associated routing overhead, spacing, and layout whitespace rather than only the transistor device footprint. Separate ratios may be assigned to near-sense-amplifier logic (tier 1) and standard-cell logic (tier 2). The experimental route-complexity mode instead uses `tr_ratio` for the base transistor and placement area and adds a netlist-dependent routing term. SRAM components are specified by capacity and port type. PIMeval-Area composes these components according to their replication scope and reports added area relative to the subarray, bank, and die. SALP (subarray-level parallelism) controls how many PIM-enabled subarrays per bank carry subarray-level hardware. CACTI DRAM results and calibration configs are optional.
 
 ```
   DRAM config                               PIM RTL modules (Verilog)
@@ -45,7 +45,7 @@ The integer datapaths support multiple element widths. Fulcrum's 32-bit SIMD dat
 
 In an open-bitline architecture, adjacent subarrays share a sense-amplifier stripe and cannot be activated simultaneously. For PIM designs that depend on the shared sense amplifiers, concurrent SALP can therefore be limited to one half of the subarrays in a bank. This concurrency constraint does not amortize one PIM subarray's hardware over its neighbor: each enabled PIM subarray carries the full modeled cost of its local components.
 
-For subarray-scope comparison, PIMarea treats a bank-level design as a special SALP-1 design. Its complete bank-level hardware is attributed to one active PIM subarray. This is an accounting convention; the hardware remains physically at bank scope and is counted once against the complete bank baseline in the bank and die results.
+For subarray-scope comparison, PIMeval-Area treats a bank-level design as a special SALP-1 design. Its complete bank-level hardware is attributed to one active PIM subarray. This is an accounting convention; the hardware remains physically at bank scope and is counted once against the complete bank baseline in the bank and die results.
 
 These configurations reconstruct selected PIM components; they are not complete chip implementations. See [docs/model.md](docs/model.md) for the model assumptions and limitations.
 
@@ -59,8 +59,8 @@ These configurations reconstruct selected PIM components; they are not complete 
 ## Quick Start
 
 ```bash
-git clone --recurse-submodules https://github.com/UVA-LavaLab/PIM-Area.git
-cd PIM-Area
+git clone --recurse-submodules https://github.com/UVA-LavaLab/PIMeval-Area.git
+cd PIMeval-Area
 make              # Build Yosys if needed, synthesize RTL, and run default tests
 make help         # List all targets and parameters
 
@@ -135,7 +135,22 @@ build/                  # Tool builds (generated)
 results/                # Generated outputs (git-ignored): yosys/, analysis/, cacti/, calibration/
 ```
 
+## Citation
+
+If you use PIMeval-Area in your work, please cite our [arXiv paper](https://arxiv.org/abs/2612.29893):
+
+```bibtex
+@article{pimeval2026area,
+  title   = {{PIMeval-Area}: Compositional Area Modeling for {DRAM}-Based Processing-in-Memory},
+  author  = {Deyuan Guo and Ashish Venkat and Kevin Skadron},
+  journal = {arXiv preprint arXiv:2612.29893},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2612.29893}
+}
+```
+
 ## Contact
 
 * Deyuan Guo - dg7vp AT virginia DOT edu
+* Ashish Venkat - venkat AT virginia DOT edu
 * Kevin Skadron - skadron AT virginia DOT edu
